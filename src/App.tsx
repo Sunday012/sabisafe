@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight,
+  ArrowLeft, ArrowRight, BookOpen, ChevronRight,
   History, Home, Languages, LockKeyhole, Plus,
   Settings2, ShieldCheck, Smartphone, Sparkles, UserRound,
 } from 'lucide-react'
@@ -16,9 +16,10 @@ import type { AppPreferences } from './features/preferences'
 import { AccountSheet } from './components/AccountSheet'
 import { BrandMark } from './components/BrandMark'
 import { GuardList, GuardWorkspace } from './components/GuardWorkspace'
-import { GUARDS } from './components/guards'
+import { GUARDS, QUICK_PRESETS } from './components/guards'
 import type { BeforeInstallPromptEvent, PresentedResult, SyncState } from './components/guards'
 import { HistorySection } from './components/HistorySection'
+import { DesktopLanding } from './components/LandingShowcase'
 import { Header, MobileNavigation, MobileOnboarding } from './components/Navigation'
 import type { MobileView } from './components/Navigation'
 import { ResultView } from './components/ResultView'
@@ -67,192 +68,6 @@ function savedCheckToResult(item: SavedCheck): PresentedResult {
   }
   const analysis = item.mode === 'payment' ? analysePayment(item.preview) : analyseText(item.preview)
   return { analysis, mode: item.mode, sourceName: 'Re-analysed from history' }
-}
-
-const GUARD_SURFACES: Record<GuardKind, string> = {
-  message: 'bg-[#EDF6F3]',
-  screenshot: 'bg-[#F4F2EC]',
-  link: 'bg-[#ECF4F7]',
-  call: 'bg-[#F7F1EB]',
-  payment: 'bg-[#EBF5EE]',
-}
-
-const QUICK_PRESETS = [
-  {
-    label: 'GTBank BVN SMS',
-    mode: 'message' as const,
-    text: 'Dear customer, your bank account will be suspended today. Click this link immediately to update your BVN: https://gtbank-secure-update.xyz',
-  },
-  {
-    label: 'WhatsApp 6-digit code',
-    mode: 'message' as const,
-    text: 'Bro I sent you a 6-digit code by mistake, forward the code sharp sharp before e expire!',
-  },
-  {
-    label: 'Fake ₦45k receipt',
-    mode: 'payment' as const,
-    text: 'Proof of payment: NGN 45,000. Status: processing. Please release the goods immediately before the credit alert reflects.',
-  },
-]
-
-function DesktopLanding({
-  onStart,
-  onQuickCheck,
-}: {
-  onStart: (guard?: GuardKind) => void
-  onQuickCheck: (text: string, mode?: 'message' | 'payment') => void
-}) {
-  const [quickInput, setQuickInput] = useState('')
-
-  const handleQuickSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!quickInput.trim()) {
-      onStart('message')
-      return
-    }
-    onQuickCheck(quickInput.trim())
-  }
-
-  return (
-    <main className="bg-[#F6F5F1]">
-      {/* Editorial Hero with Live Quick-Scan Console */}
-      <section className="mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 lg:pb-20 lg:pt-16">
-        <div className="grid items-start gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-7 lg:pt-3">
-            <span className="inline-flex items-center gap-2 rounded-[8px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#0F766E]">
-              <ShieldCheck size={13} /> Built for Nigerian scam patterns
-            </span>
-            <h1 className="mt-5 max-w-[600px] text-[42px] font-semibold leading-[1.06] tracking-[-0.03em] text-[#0D261F] sm:text-[54px]">
-              Check am before you click, pay, or reply.
-            </h1>
-            <p className="mt-5 max-w-[540px] text-[17px] leading-[1.65] text-[#475953]">
-              Verify suspicious SMS, WhatsApp messages, screenshots, links, call recordings, and fake credit alerts. SabiSafe shows the exact evidence and safest next step in English or Pidgin.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onStart('message')}
-                className="inline-flex h-[50px] items-center gap-2 rounded-[12px] bg-[#0F766E] px-6 text-[15px] font-medium text-white transition hover:bg-[#0B5E58]"
-              >
-                Open your safety dashboard <ArrowRight size={17} />
-              </button>
-              <a
-                href="#learn"
-                className="inline-flex h-[50px] items-center gap-2 rounded-[12px] border border-[#D8DCD5] bg-white px-5 text-[15px] font-medium text-[#0D261F] no-underline transition hover:border-[#0F766E]"
-              >
-                Explore scam guides
-              </a>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#E4E6E1] pt-5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#475953]">
-              <span className="inline-flex items-center gap-1.5"><LockKeyhole size={13} className="text-[#0F766E]" /> Local-first processing</span>
-              <span>No account required</span>
-              <span>English &amp; Pidgin</span>
-            </div>
-          </div>
-
-          {/* Right Live Interactive Quick-Scan Console (original to SabiSafe) */}
-          <div className="lg:col-span-5">
-            <div className="rounded-[20px] border border-[#E4E6E1] bg-white p-6">
-              <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-4">
-                <div>
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Instant check</span>
-                  <h2 className="mt-0.5 text-[18px] font-semibold text-[#0D261F]">Paste anything suspicious</h2>
-                </div>
-                <span className="rounded-[8px] bg-[#F6F5F1] px-2.5 py-1 font-mono text-[11px] text-[#475953]">Offline ready</span>
-              </div>
-
-              <form onSubmit={handleQuickSubmit} className="mt-4 space-y-3.5">
-                <textarea
-                  value={quickInput}
-                  onChange={(event) => setQuickInput(event.target.value)}
-                  rows={4}
-                  placeholder="Paste an SMS, WhatsApp text, payment alert, or suspicious URL…"
-                  aria-label="Quick paste suspicious message or link"
-                  className="w-full resize-none rounded-[12px] border border-[#E4E6E1] bg-[#FAF9F6] p-3.5 text-[14px] leading-relaxed text-[#0D261F] outline-none transition placeholder:text-[#768781] focus:border-[#0F766E] focus:bg-white focus:ring-4 focus:ring-[#E6F4F1]"
-                />
-
-                <div>
-                  <span className="mb-2 block text-[11px] font-medium text-[#768781]">Or try a real Nigerian scam sample:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {QUICK_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => onQuickCheck(preset.text, preset.mode)}
-                        className="inline-flex items-center gap-1 rounded-[8px] border border-[#E4E6E1] bg-[#F6F5F1] px-2.5 py-1 text-[12px] font-medium text-[#0D261F] transition hover:border-[#0F766E] hover:bg-[#E6F4F1] hover:text-[#0F766E]"
-                      >
-                        <Sparkles size={11} className="text-[#0F766E]" /> {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0D261F] text-[14px] font-medium text-white transition hover:bg-[#173D32]"
-                >
-                  {quickInput.trim() ? 'Run evidence analysis' : 'Launch full 5-guard workspace'}
-                  <ArrowUpRight size={16} />
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Five Guards Directory — Numbered Editorial Cards */}
-      <section className="border-y border-[#E4E6E1] bg-white py-16" aria-label="Available protection tools">
-        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Five protection tools</span>
-              <h2 className="mt-1.5 text-[30px] font-semibold tracking-[-0.02em] text-[#0D261F] sm:text-[36px]">
-                One workspace for every scam channel
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onStart('message')}
-              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#0F766E] hover:underline"
-            >
-              Open all 5 guards <ArrowUpRight size={16} />
-            </button>
-          </div>
-
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-            {GUARDS.map((guard, index) => (
-              <button
-                key={guard.id}
-                type="button"
-                onClick={() => onStart(guard.id)}
-                className={`group flex min-h-[210px] flex-col justify-between rounded-[18px] border border-[#E4E6E1] p-6 text-left transition hover:border-[#0F766E] ${GUARD_SURFACES[guard.id]} ${
-                  index < 3 ? 'lg:col-span-2' : 'lg:col-span-3'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-[12px] border border-[#E4E6E1] bg-white text-[#0F766E]">
-                    <guard.icon size={20} strokeWidth={1.8} />
-                  </span>
-                  <span className="font-mono text-[11px] font-medium text-[#768781]">0{index + 1}</span>
-                </div>
-                <div className="mt-5">
-                  <h3 className="text-[18px] font-semibold text-[#0D261F]">{guard.label}</h3>
-                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#475953]">{guard.hint}</p>
-                </div>
-                <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0F766E]">
-                  Open {guard.shortLabel} <ArrowUpRight size={14} className="transition group-hover:translate-x-0.5" />
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <LearnSection onOpenTool={(tool) => onStart(tool as GuardKind)} onCheck={() => onStart('message')} />
-    </main>
-  )
 }
 
 type DesktopSection = 'guard' | 'history' | 'learn'
@@ -312,19 +127,33 @@ function DesktopDashboard({
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F6F5F1]">
-      {/* Warm Light-Stone Left Rail (distinct from ProxyMedicine's dark-navy sidebar) */}
-      <aside className="sticky top-0 flex h-screen w-[256px] shrink-0 flex-col justify-between border-r border-[#E4E6E1] bg-[#EFECE4]/70 px-4 py-5">
+    <div className="flex min-h-screen bg-[#F4F6F3]">
+      {/* Sleek Deep Forest Sidebar */}
+      <aside className="sticky top-0 flex h-screen w-[264px] shrink-0 flex-col justify-between border-r border-white/10 bg-[#14352C] px-4 py-5 text-white">
         <div className="space-y-6 overflow-y-auto">
-          <div className="flex items-center justify-between px-1">
-            <button type="button" onClick={onGoHome} className="text-left">
-              <BrandMark />
-            </button>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between px-1">
+              <button type="button" onClick={onGoHome} className="text-left">
+                <BrandMark inverted compact />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-2.5">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#D6AD58] font-mono text-[11px] font-bold text-[#102A21]">
+                NG
+              </span>
+              <div className="min-w-0">
+                <strong className="block truncate text-[13px] font-semibold text-white">Scam Shield</strong>
+                <small className="block font-mono text-[10px] uppercase tracking-[0.08em] text-white/55">
+                  5 Guards Active
+                </small>
+              </div>
+            </div>
           </div>
 
           <nav className="space-y-5" aria-label="Workspace navigation">
             <div>
-              <span className="mb-2 block px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#768781]">
+              <span className="mb-2 block px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                 Protection Guards
               </span>
               <div className="space-y-1">
@@ -335,13 +164,13 @@ function DesktopDashboard({
                       key={guard.id}
                       type="button"
                       onClick={() => switchGuard(guard.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-left text-[13.5px] transition ${
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] transition ${
                         active
-                          ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
-                          : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                          ? 'bg-[#E7F1ED] font-semibold text-[#102A21] shadow-sm'
+                          : 'font-medium text-white/75 hover:bg-white/10 hover:text-white'
                       }`}
                     >
-                      <guard.icon size={16} className={active ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                      <guard.icon size={16} className={active ? 'text-[#0F766E]' : 'text-white/60'} />
                       <span className="flex-1">{guard.label}</span>
                       {active && <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />}
                     </button>
@@ -351,24 +180,28 @@ function DesktopDashboard({
             </div>
 
             <div>
-              <span className="mb-2 block px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#768781]">
+              <span className="mb-2 block px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                 Workspace
               </span>
               <div className="space-y-1">
                 <button
                   type="button"
                   onClick={() => setSection('history')}
-                  className={`flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-[13.5px] transition ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition ${
                     section === 'history'
-                      ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
-                      : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                      ? 'bg-[#E7F1ED] font-semibold text-[#102A21] shadow-sm'
+                      : 'font-medium text-white/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <History size={16} className={section === 'history' ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                    <History size={16} className={section === 'history' ? 'text-[#0F766E]' : 'text-white/60'} />
                     <span>Recent Checks</span>
                   </span>
-                  <span className="rounded-[6px] bg-[#E6F4F1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0F766E]">
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                      section === 'history' ? 'bg-[#0F766E] text-white' : 'bg-white/10 text-[#D6AD58]'
+                    }`}
+                  >
                     {history.length}
                   </span>
                 </button>
@@ -376,25 +209,27 @@ function DesktopDashboard({
                 <button
                   type="button"
                   onClick={() => setSection('learn')}
-                  className={`flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-[13.5px] transition ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition ${
                     section === 'learn'
-                      ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
-                      : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                      ? 'bg-[#E7F1ED] font-semibold text-[#102A21] shadow-sm'
+                      : 'font-medium text-white/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <BookOpen size={16} className={section === 'learn' ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                    <BookOpen size={16} className={section === 'learn' ? 'text-[#0F766E]' : 'text-white/60'} />
                     <span>Safety Centre</span>
                   </span>
-                  <span className="font-mono text-[11px] text-[#768781]">8</span>
+                  <span className={`font-mono text-[11px] tabular-nums ${section === 'learn' ? 'text-[#0F766E]' : 'text-white/55'}`}>
+                    8
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onOpenAccount('preferences')}
-                  className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-[13.5px] font-medium text-[#475953] transition hover:bg-white/60 hover:text-[#0D261F]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-white/75 transition hover:bg-white/10 hover:text-white"
                 >
-                  <Settings2 size={16} className="text-[#768781]" />
+                  <Settings2 size={16} className="text-white/60" />
                   <span>Preferences</span>
                 </button>
               </div>
@@ -402,30 +237,30 @@ function DesktopDashboard({
           </nav>
         </div>
 
-        <div className="space-y-2 border-t border-[#E4E6E1] pt-4">
+        <div className="space-y-2 border-t border-white/10 pt-4">
           <button
             type="button"
             onClick={() => onOpenAccount('account')}
-            className="flex w-full items-center gap-2.5 rounded-[12px] border border-[#E4E6E1] bg-white p-2.5 text-left transition hover:border-[#0F766E]/40"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] p-2.5 text-left transition hover:bg-white/10"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#0D261F] font-mono text-[11px] font-semibold text-[#7EE2CE]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#D6AD58] font-mono text-[11px] font-bold text-[#102A21]">
               {initials}
             </span>
             <span className="min-w-0 flex-1">
-              <strong className="block truncate text-[13px] font-semibold text-[#0D261F]">
+              <strong className="block truncate text-[13px] font-semibold text-white">
                 {displayName || 'Guest mode'}
               </strong>
-              <small className="block truncate text-[11px] text-[#768781]">
+              <small className="block truncate text-[11px] text-white/55">
                 {account.user ? account.user.email : 'Local-first privacy'}
               </small>
             </span>
-            <ChevronRight size={14} className="shrink-0 text-[#768781]" />
+            <ChevronRight size={14} className="shrink-0 text-white/45" />
           </button>
 
           <button
             type="button"
             onClick={onGoHome}
-            className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-[12.5px] font-medium text-[#475953] transition hover:bg-white/60 hover:text-[#0D261F]"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-medium text-white/65 transition hover:bg-white/10 hover:text-white"
           >
             <Home size={14} /> Back to Home
           </button>
@@ -434,17 +269,17 @@ function DesktopDashboard({
 
       {/* Focused Main Workspace */}
       <main className="min-w-0 flex-1">
-        {/* Clean Workspace Top Bar */}
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-4 border-b border-[#E4E6E1] bg-[#F6F5F1]/90 px-6 backdrop-blur-md lg:px-10">
+        {/* Frosted White Architectural Topbar */}
+        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-4 border-b border-[#E3E7E3] bg-white/90 px-6 backdrop-blur-xl lg:px-10">
           <div>
-            <h1 className="text-[18px] font-semibold text-[#0D261F]">
+            <h1 className="text-[19px] font-semibold tracking-[-0.03em] text-[#102A21]">
               {section === 'guard'
                 ? currentGuardMeta.label
                 : section === 'history'
                   ? 'Recent Safety Checks'
                   : 'Safety Centre'}
             </h1>
-            <p className="text-[12px] text-[#768781]">
+            <p className="text-[12.5px] text-[#59776A]">
               {section === 'guard'
                 ? currentGuardMeta.hint
                 : section === 'history'
@@ -454,12 +289,12 @@ function DesktopDashboard({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="inline-flex rounded-[10px] border border-[#E4E6E1] bg-white p-0.5 text-[12px]">
+            <div className="inline-flex rounded-full border border-[#DCE4DC] bg-[#F4F6F3] p-0.5 text-[12px]">
               <button
                 type="button"
                 onClick={() => onUpdatePreferences({ ...preferences, language: 'english' })}
-                className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
-                  preferences.language === 'english' ? 'bg-[#0D261F] text-white' : 'text-[#475953] hover:text-[#0D261F]'
+                className={`rounded-full px-3.5 py-1.5 font-medium transition ${
+                  preferences.language === 'english' ? 'bg-[#102A21] text-white' : 'text-[#52685D] hover:text-[#102A21]'
                 }`}
               >
                 English
@@ -467,8 +302,8 @@ function DesktopDashboard({
               <button
                 type="button"
                 onClick={() => onUpdatePreferences({ ...preferences, language: 'pidgin' })}
-                className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
-                  preferences.language === 'pidgin' ? 'bg-[#0D261F] text-white' : 'text-[#475953] hover:text-[#0D261F]'
+                className={`rounded-full px-3.5 py-1.5 font-medium transition ${
+                  preferences.language === 'pidgin' ? 'bg-[#102A21] text-white' : 'text-[#52685D] hover:text-[#102A21]'
                 }`}
               >
                 Pidgin
@@ -478,7 +313,7 @@ function DesktopDashboard({
             <button
               type="button"
               onClick={() => { setSection('guard'); onClearResult() }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[#0F766E] px-4 text-[13px] font-medium text-white transition hover:bg-[#0B5E58]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0F766E] px-4 text-[13px] font-medium text-white transition hover:bg-[#0B5E58]"
             >
               <Plus size={15} /> New Check
             </button>
@@ -606,9 +441,9 @@ function MobileDashboard({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#F6F5F1] pb-[calc(84px+env(safe-area-inset-bottom))]" id="top">
+    <div className="min-h-[100dvh] bg-[#F4F6F3] pb-[calc(84px+env(safe-area-inset-bottom))]" id="top">
       {/* Native App Top Bar — switches between Root Bar and Push-Screen Navigation Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E4E6E1]/80 bg-[#F6F5F1]/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[#E3E7E3]/90 bg-[#F4F6F3]/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-[56px] max-w-[560px] items-center justify-between px-4">
           {inPushedScreen ? (
             <>
@@ -670,22 +505,22 @@ function MobileDashboard({
       <main className="mx-auto max-w-[560px] px-4 pt-4">
         {view === 'home' && (
           <div className="space-y-5">
-            {/* Native Fintech-Style Deep-Pine Quick-Scan Hero Card */}
-            <section className="rounded-[22px] bg-[#0D261F] p-5 text-white">
+            {/* Native Sleek Deep-Forest Quick-Scan Hero Card */}
+            <section className="rounded-[24px] bg-[#14352C] p-5 text-white shadow-[0_18px_40px_-20px_rgba(16,42,33,0.45)]">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#5EEAD4]">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D6AD58]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#5EEAD4]" />
                   {displayName ? `Hi, ${displayName}` : '5 Guards Ready'}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-[#B9D1CA]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-white/75">
                   <LockKeyhole size={10} /> Local-first
                 </span>
               </div>
 
-              <h1 className="mt-3 text-[23px] font-semibold leading-[1.18] tracking-[-0.02em] text-white">
-                Something feel off?
+              <h1 className="mt-3 text-[25px] font-semibold leading-[1.12] tracking-[-0.035em] text-white">
+                Check am before you trust it.
               </h1>
-              <p className="mt-1 text-[13px] leading-relaxed text-[#B9D1CA]">
+              <p className="mt-1 text-[13.5px] leading-relaxed text-white/70">
                 Paste a message, link, or alert for instant evidence.
               </p>
 
@@ -695,21 +530,21 @@ function MobileDashboard({
                   if (quickInput.trim()) onQuickCheck(quickInput.trim())
                   else openGuard('message')
                 }}
-                className="mt-4 flex items-center gap-2 rounded-[14px] border border-white/15 bg-white/10 p-1.5 pl-3.5 focus-within:border-[#5EEAD4]/60"
+                className="mt-4 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 p-1.5 pl-4 focus-within:border-[#D6AD58]/70"
               >
                 <input
                   value={quickInput}
                   onChange={(event) => setQuickInput(event.target.value)}
                   placeholder="Paste SMS, WhatsApp, or URL…"
                   aria-label="Quick paste a suspicious message or link"
-                  className="w-full min-w-0 border-0 bg-transparent text-[14px] text-white outline-none placeholder:text-[#8FB0A6]"
+                  className="w-full min-w-0 border-0 bg-transparent text-[14px] text-white outline-none placeholder:text-white/55"
                 />
                 <button
                   type="submit"
                   aria-label="Run quick check"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#5EEAD4] text-[#0D261F] transition active:scale-95"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#D6AD58] text-[#102A21] transition active:scale-95"
                 >
-                  <ArrowRight size={18} strokeWidth={2.2} />
+                  <ArrowRight size={18} strokeWidth={2.3} />
                 </button>
               </form>
             </section>
@@ -1163,11 +998,13 @@ export default function App() {
           installPrompt={installPrompt}
           onInstall={install}
         />
-        <ArticleView
-          slug={activeArticleSlug}
-          onBack={goBackToLanding}
-          onOpenTool={(tool) => leaveArticleForGuard(tool as GuardKind)}
-        />
+        <div className="pt-20">
+          <ArticleView
+            slug={activeArticleSlug}
+            onBack={goBackToLanding}
+            onOpenTool={(tool) => leaveArticleForGuard(tool as GuardKind)}
+          />
+        </div>
         {accountOpen && (
           <AccountSheet
             account={account}
@@ -1179,11 +1016,13 @@ export default function App() {
             onClose={() => setAccountOpen(false)}
           />
         )}
-        <footer className="border-t border-[#E4E6E1] bg-white">
-          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
-            <BrandMark />
-            <p className="m-0 text-[13px] text-[#475953]">Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p>
-            <span className="font-mono text-[12px] text-[#768781]">© 2026 SabiSafe</span>
+        <footer className="border-t border-white/10 bg-[#081510] text-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-10 sm:px-8">
+            <BrandMark inverted compact />
+            <p className="m-0 text-[13.5px] text-white/55">
+              Safety guidance, not a guarantee. Verify unexpected requests through official channels.
+            </p>
+            <span className="font-mono text-[12px] text-white/45">© 2026 SabiSafe</span>
           </div>
         </footer>
       </div>
@@ -1256,7 +1095,7 @@ export default function App() {
   }
 
   return (
-    <div id="top" className="min-h-screen bg-[#F6F5F1]">
+    <div id="top" className="min-h-screen bg-[#F7F8F4]">
       <Header
         inDashboard={false}
         onEnterApp={() => openGuard('message')}
@@ -1278,11 +1117,20 @@ export default function App() {
           onClose={() => setAccountOpen(false)}
         />
       )}
-      <footer className="border-t border-[#E4E6E1] bg-white">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
-          <BrandMark />
-          <p className="m-0 text-[13px] text-[#475953]">Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p>
-          <span className="font-mono text-[12px] text-[#768781]">© 2026 SabiSafe</span>
+      <footer className="border-t border-white/10 bg-[#081510] text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-10 sm:px-8">
+          <div className="flex flex-wrap items-center gap-4">
+            <BrandMark inverted compact />
+            <span className="text-[13.5px] text-white/55">
+              Safety guidance for Nigeria — verify unexpected requests through official channels.
+            </span>
+          </div>
+          <div className="flex items-center gap-5 text-[13px] text-white/60">
+            <a href="#guards" className="text-white/60 no-underline transition hover:text-white">Guards</a>
+            <a href="#privacy" className="text-white/60 no-underline transition hover:text-white">Privacy</a>
+            <a href="#learn" className="text-white/60 no-underline transition hover:text-white">Safety Centre</a>
+            <span className="font-mono text-[12px] text-white/40">© 2026 SabiSafe</span>
+          </div>
         </div>
       </footer>
     </div>

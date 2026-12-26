@@ -34,7 +34,7 @@ function PrimaryActionButton({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0F766E] px-6 text-[14.5px] font-medium text-white transition hover:bg-[#0B5E58] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+      className="inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#102A21] px-7 text-[14.5px] font-medium text-white transition hover:bg-[#0F766E] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
     >
       {children}
     </button>

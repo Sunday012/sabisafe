@@ -22,6 +22,24 @@ export const GUARDS: GuardDefinition[] = [
   { id: 'payment', label: 'Payment Guard', shortLabel: 'Payment', icon: WalletCards, title: 'Verify payment evidence', hint: 'Review a receipt or alert for amount mismatches, pending status, and release pressure.' },
 ]
 
+export const QUICK_PRESETS = [
+  {
+    label: 'GTBank BVN SMS',
+    mode: 'message' as const,
+    text: 'Dear customer, your bank account will be suspended today. Click this link immediately to update your BVN: https://gtbank-secure-update.xyz',
+  },
+  {
+    label: 'WhatsApp 6-digit code',
+    mode: 'message' as const,
+    text: 'Bro I sent you a 6-digit code by mistake, forward the code sharp sharp before e expire!',
+  },
+  {
+    label: 'Fake ₦45k receipt',
+    mode: 'payment' as const,
+    text: 'Proof of payment: NGN 45,000. Status: processing. Please release the goods immediately before the credit alert reflects.',
+  },
+]
+
 export interface PresentedResult {
   analysis: AnalysisResult
   mode: GuardKind

@@ -3,9 +3,9 @@
 @import 'tailwindcss/utilities';
 
 :root {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  color: #0D261F;
-  background: #F6F5F1;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  color: #102a21;
+  background: #f7f8f4;
   font-synthesis: none;
 }
 
@@ -21,9 +21,9 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  color: #0D261F;
-  background: #F6F5F1;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  color: #102a21;
+  background: #f7f8f4;
   overscroll-behavior-y: none;
 }
 
@@ -36,6 +36,41 @@ textarea {
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+}
+
+.sabisafe-hero-backdrop {
+  background:
+    linear-gradient(180deg, rgba(238, 241, 236, 0.72) 0%, rgba(238, 241, 236, 0.08) 28%, rgba(238, 241, 236, 0.25) 72%, #f7f8f4 100%),
+    radial-gradient(ellipse 72% 54% at 50% 24%, rgba(250, 252, 248, 0.96) 0%, rgba(238, 242, 236, 0.85) 54%, rgba(217, 229, 221, 0.78) 100%),
+    linear-gradient(125deg, #e5ece6 0%, #f1f3ee 48%, #dde7df 100%);
+}
+
+.sabisafe-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+.sabisafe-reveal {
+  animation: sabisafe-rise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes sabisafe-rise {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sabisafe-reveal {
+    animation: none;
+  }
 }
 
 .spin {

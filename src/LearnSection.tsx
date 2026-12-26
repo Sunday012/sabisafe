@@ -323,19 +323,22 @@ export function LearnSection({ onCheck, compact = false }: LearnSectionProps) {
   ]
 
   return (
-    <section id="learn" className={compact ? 'space-y-6' : 'mx-auto max-w-[1240px] space-y-8 px-5 py-16 sm:px-8'}>
+    <section id="learn" className={compact ? 'space-y-6' : 'mx-auto max-w-6xl space-y-8 px-5 py-20 sm:px-8 lg:py-24'}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Safety Centre</span>
-          <h2 className={`mt-1 font-semibold leading-tight tracking-[-0.02em] text-[#0D261F] ${compact ? 'text-[24px]' : 'text-[30px] sm:text-[36px]'}`}>
-            Know the scam playbook before it reaches you.
+          <span className="inline-flex items-center rounded-full border border-[#DBE6DC] bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#3D5649]">
+            Safety Centre
+          </span>
+          <h2 className={`mt-4 font-semibold leading-[1.04] tracking-[-0.04em] text-[#102A21] ${compact ? 'text-[24px]' : 'text-[32px] sm:text-[42px]'}`}>
+            Know the scam playbook.{' '}
+            <span className="text-[#59776A]">Before it reaches you.</span>
           </h2>
         </div>
         {onCheck && (
           <button
             type="button"
             onClick={onCheck}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#CBE3DD] bg-[#E6F4F1] px-4 py-2 text-[13px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#CAD8CE] bg-white px-4 py-2 text-[13px] font-medium text-[#102A21] transition hover:border-[#0F766E] hover:bg-[#E7F1ED]"
           >
             Run a check <ArrowUpRight size={15} />
           </button>
@@ -348,10 +351,10 @@ export function LearnSection({ onCheck, compact = false }: LearnSectionProps) {
           <button
             type="button"
             onClick={() => setActiveCategory(null)}
-            className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
+            className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
               !activeCategory
-                ? 'bg-[#0D261F] text-white'
-                : 'border border-[#E4E6E1] bg-white text-[#475953] hover:border-[#0F766E] hover:text-[#0D261F]'
+                ? 'bg-[#102A21] text-white'
+                : 'border border-[#DCE4DC] bg-white text-[#52685D] hover:border-[#0F766E] hover:text-[#102A21]'
             }`}
           >
             All
@@ -361,10 +364,10 @@ export function LearnSection({ onCheck, compact = false }: LearnSectionProps) {
               key={category}
               type="button"
               onClick={() => setActiveCategory(category === activeCategory ? null : category)}
-              className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
+              className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
                 activeCategory === category
-                  ? 'bg-[#0D261F] text-white'
-                  : 'border border-[#E4E6E1] bg-white text-[#475953] hover:border-[#0F766E] hover:text-[#0D261F]'
+                  ? 'bg-[#102A21] text-white'
+                  : 'border border-[#DCE4DC] bg-white text-[#52685D] hover:border-[#0F766E] hover:text-[#102A21]'
               }`}
             >
               {category}
@@ -372,15 +375,15 @@ export function LearnSection({ onCheck, compact = false }: LearnSectionProps) {
           ))}
         </div>
 
-        <div className="flex h-10 w-full items-center gap-2 rounded-[10px] border border-[#E4E6E1] bg-white px-3.5 sm:w-[250px]">
-          <Search size={15} className="text-[#768781]" />
+        <div className="flex h-10 w-full items-center gap-2 rounded-full border border-[#DCE4DC] bg-white px-4 sm:w-[250px]">
+          <Search size={15} className="text-[#7C8F84]" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search guides…"
             aria-label="Search safety guides"
-            className="w-full border-0 bg-transparent text-[13.5px] text-[#0D261F] outline-none placeholder:text-[#768781]"
+            className="w-full border-0 bg-transparent text-[13.5px] text-[#102A21] outline-none placeholder:text-[#7C8F84]"
           />
         </div>
       </div>

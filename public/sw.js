@@ -1,6 +1,6 @@
 /* global self, caches, fetch, URL, Response */
 
-const CACHE_NAME = 'sabisafe-shell-v14'
+const CACHE_NAME = 'sabisafe-shell-v15'
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
