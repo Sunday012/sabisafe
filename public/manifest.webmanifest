@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
-  "background_color": "#f6f8f3",
-  "theme_color": "#5362d8",
+  "background_color": "#F6F5F1",
+  "theme_color": "#0D261F",
   "lang": "en-NG",
   "categories": ["security", "utilities", "education"],
   "icons": [

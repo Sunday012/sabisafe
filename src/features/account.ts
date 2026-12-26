@@ -1,56 +1,90 @@
 import { useEffect, useState } from 'react'
-import type { User } from '@supabase/supabase-js'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+
+export interface AccountUser {
+  id: string
+  name: string
+  email: string
+}
 
 export interface AccountState {
   configured: boolean
   loading: boolean
-  user: User | null
+  user: AccountUser | null
   signIn: (email: string, password: string) => Promise<string | null>
   signUp: (name: string, email: string, password: string) => Promise<string | null>
-  signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
 }
 
 export function useAccount(): AccountState {
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [configured, setConfigured] = useState(false)
+  const [user, setUser] = useState<AccountUser | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!supabase) return
     let active = true
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) { setUser(data.session?.user ?? null); setLoading(false) }
-    })
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
-    return () => { active = false; data.subscription.unsubscribe() }
+    void fetch('/api/auth/me', { credentials: 'include' })
+      .then(async (response) => {
+        if (!response.ok) return { configured: false, user: null }
+        return (await response.json()) as { configured?: boolean; user?: AccountUser | null }
+      })
+      .then((data) => {
+        if (!active) return
+        setConfigured(Boolean(data.configured))
+        setUser(data.user ?? null)
+      })
+      .catch(() => {
+        if (!active) return
+        setConfigured(false)
+        setUser(null)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [])
 
-  const signIn = async (email: string, password: string) => {
-    if (!supabase) return 'Account sync has not been configured yet.'
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    return error?.message ?? null
+  const signIn = async (email: string, password: string): Promise<string | null> => {
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      const payload = (await response.json()) as { user?: AccountUser; error?: string }
+      if (!response.ok) return payload.error || 'Could not sign in.'
+      setUser(payload.user ?? null)
+      return null
+    } catch {
+      return 'Could not reach the SabiSafe server.'
+    }
   }
 
-  const signUp = async (name: string, email: string, password: string) => {
-    if (!supabase) return 'Account sync has not been configured yet.'
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: name } } })
-    if (error) return error.message
-    return data.session ? null : 'Check your email to confirm your account, then log in.'
+  const signUp = async (name: string, email: string, password: string): Promise<string | null> => {
+    try {
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      })
+      const payload = (await response.json()) as { user?: AccountUser; error?: string }
+      if (!response.ok) return payload.error || 'Could not create your account.'
+      setUser(payload.user ?? null)
+      return null
+    } catch {
+      return 'Could not reach the SabiSafe server.'
+    }
   }
 
-  const signInWithGoogle = async () => {
-    if (!supabase) return
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    })
+  const signOut = async (): Promise<void> => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+    } finally {
+      setUser(null)
+    }
   }
 
-  const signOut = async () => { if (supabase) await supabase.auth.signOut() }
-
-  return { configured: isSupabaseConfigured, loading, user, signIn, signUp, signInWithGoogle, signOut }
+  return { configured, loading, user, signIn, signUp, signOut }
 }

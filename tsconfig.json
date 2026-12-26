@@ -17,5 +17,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src", "test", "vite.config.ts", "eslint.config.ts"]
+  "include": ["src", "server", "test", "vite.config.ts", "eslint.config.ts"]
 }

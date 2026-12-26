@@ -38,17 +38,28 @@ function isPrivateIpv4(value: string): boolean {
   const parts = value.split('.').map(Number)
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false
   return parts[0] === 10 || parts[0] === 127 || parts[0] === 0 ||
+    (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) ||
     (parts[0] === 169 && parts[1] === 254) ||
     (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
     (parts[0] === 192 && parts[1] === 168) ||
+    (parts[0] === 192 && parts[1] === 0 && (parts[2] === 0 || parts[2] === 2)) ||
+    (parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)) ||
     parts[0] >= 224
 }
 
 function isPrivateIpv6(value: string): boolean {
-  const normalized = value.toLowerCase()
-  return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') ||
-    normalized.startsWith('fd') || normalized.startsWith('fe8') || normalized.startsWith('fe9') ||
-    normalized.startsWith('fea') || normalized.startsWith('feb')
+  const normalized = value.toLowerCase().replace(/^\[|\]$/g, '')
+  if (normalized === '::1' || normalized === '::') return true
+  if (normalized.startsWith('::ffff:') || normalized.startsWith('0:0:0:0:0:ffff:')) {
+    const mapped = normalized.slice(normalized.lastIndexOf(':') + 1)
+    if (mapped.includes('.')) return isPrivateIpv4(mapped)
+    // Block any hex-encoded IPv4-mapped IPv6 address conservatively
+    return true
+  }
+  return normalized.startsWith('fc') || normalized.startsWith('fd') ||
+    normalized.startsWith('fe8') || normalized.startsWith('fe9') ||
+    normalized.startsWith('fea') || normalized.startsWith('feb') ||
+    normalized.startsWith('ff')
 }
 
 function validatePublicUrl(value: string): URL {

@@ -1,23 +1,19 @@
-// LearnSection: blog-style safety education
-// Rendered into mobile Learn tab and desktop SafetyCentre replacement
 import { useEffect, useState } from 'react'
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Check,
-  ChevronRight, Clock, ExternalLink, Filter,
-  LockKeyhole, Link2, PhoneCall,
-  ReceiptText, Share2, ShieldCheck, WalletCards,
+  AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check,
+  ChevronRight, Clock, Link2, LockKeyhole, PhoneCall, ReceiptText,
+  Search, Share2, ShieldCheck, WalletCards,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { articles, getArticleBySlug, getRelatedArticles } from './data/articles'
 import type { Article, ArticleCategory, Block } from './data/articles'
 
-// ── Category colours ────────────────────────────────────────────
-const CATEGORY_META: Record<ArticleCategory, { colour: string; bg: string; icon: LucideIcon }> = {
-  'Scams 101':   { colour: '#b53f5c', bg: '#ffe8ef', icon: AlertTriangle },
-  'Banking':     { colour: '#1a5fa8', bg: '#e8f1ff', icon: ReceiptText },
-  'Links':       { colour: '#5543b8', bg: '#eeeaff', icon: Link2 },
-  'Jobs & Money':{ colour: '#b07d15', bg: '#fff5d6', icon: WalletCards },
-  'Recovery':    { colour: '#1a8558', bg: '#e6f5ee', icon: ShieldCheck },
+const CATEGORY_STYLE: Record<ArticleCategory, { tint: string; pill: string; icon: LucideIcon }> = {
+  'Scams 101': { tint: 'bg-[#EDF6F3]', pill: 'bg-[#0D261F] text-white', icon: AlertTriangle },
+  'Banking': { tint: 'bg-[#F4F2EC]', pill: 'bg-[#0F766E] text-white', icon: ReceiptText },
+  'Links': { tint: 'bg-[#ECF4F7]', pill: 'bg-[#0D261F] text-white', icon: Link2 },
+  'Jobs & Money': { tint: 'bg-[#F7F1EB]', pill: 'bg-[#9A5B06] text-white', icon: WalletCards },
+  'Recovery': { tint: 'bg-[#EBF5EE]', pill: 'bg-[#146C43] text-white', icon: ShieldCheck },
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -30,7 +26,6 @@ const TOOL_LABELS: Record<string, string> = {
 
 const CATEGORIES: ArticleCategory[] = ['Scams 101', 'Banking', 'Links', 'Jobs & Money', 'Recovery']
 
-// ── Reading progress bar ─────────────────────────────────────────
 function ReadingProgressBar() {
   const [progress, setProgress] = useState(0)
   useEffect(() => {
@@ -44,44 +39,50 @@ function ReadingProgressBar() {
     return () => window.removeEventListener('scroll', update)
   }, [])
   return (
-    <div className="article-progress-track" aria-hidden="true">
-      <div className="article-progress-fill" style={{ width: progress + '%' }} />
+    <div className="fixed inset-x-0 top-0 z-40 h-[3px] bg-transparent" aria-hidden="true">
+      <div className="h-full bg-[#0F766E] transition-[width] duration-75" style={{ width: `${progress}%` }} />
     </div>
   )
 }
 
-// ── Block renderer ───────────────────────────────────────────────
 function BlockRenderer({ block }: { block: Block }) {
-  if (block.type === 'heading')
-    return <h2 className="article-h2">{block.text}</h2>
-  if (block.type === 'paragraph')
-    return <p className="article-p">{block.text}</p>
-  if (block.type === 'list')
+  if (block.type === 'heading') {
+    return <h2 className="mt-8 text-[22px] font-semibold leading-snug text-[#0D261F]">{block.text}</h2>
+  }
+  if (block.type === 'paragraph') {
+    return <p className="mt-4 text-[15.5px] leading-[1.75] text-[#475953]">{block.text}</p>
+  }
+  if (block.type === 'list') {
     return (
-      <ul className="article-list">
-        {block.items.map((item, i) => <li key={i}>{item}</li>)}
+      <ul className="mt-4 list-disc space-y-2 pl-5 text-[15.5px] leading-[1.7] text-[#475953]">
+        {block.items.map((item) => <li key={item}>{item}</li>)}
       </ul>
     )
+  }
   if (block.type === 'callout') {
-    const icons = {
-      'red-flag':  <AlertTriangle size={16} />,
-      'what-to-do': <ShieldCheck size={16} />,
-      'tip':       <LockKeyhole size={16} />,
-    }
+    const tone = block.variant === 'red-flag'
+      ? 'border-[#F5C7C7] bg-[#FFF8F8] text-[#8E2626]'
+      : block.variant === 'what-to-do'
+        ? 'border-[#BCE5D0] bg-[#F3FAF7] text-[#146C43]'
+        : 'border-[#CBE3DD] bg-[#E6F4F1]/70 text-[#0D261F]'
+    const icon = block.variant === 'red-flag'
+      ? <AlertTriangle size={16} />
+      : block.variant === 'what-to-do'
+        ? <ShieldCheck size={16} />
+        : <LockKeyhole size={16} />
     return (
-      <div className={'article-callout callout-' + block.variant}>
-        <div className="callout-header">
-          {icons[block.variant]}
-          <strong>{block.title}</strong>
+      <div className={`mt-6 rounded-[14px] border p-5 ${tone}`}>
+        <div className="flex items-center gap-2 text-[14px] font-semibold">
+          {icon}
+          <span>{block.title}</span>
         </div>
-        <p>{block.text}</p>
+        <p className="mt-2 text-[14px] leading-6 opacity-90">{block.text}</p>
       </div>
     )
   }
   return null
 }
 
-// ── Article view ─────────────────────────────────────────────────
 export interface ArticleViewProps {
   slug: string
   onBack: () => void
@@ -93,23 +94,16 @@ export function ArticleView({ slug, onBack, onOpenTool }: ArticleViewProps) {
   const related = getRelatedArticles(slug)
   const [pidginOpen, setPidginOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const meta = article ? CATEGORY_META[article.category] : null
 
   useEffect(() => {
     window.scrollTo(0, 0)
     const prevTitle = document.title
-    if (article) {
-      document.title = `${article.title} — SabiSafe`
-    } else {
-      document.title = 'Article Not Found — SabiSafe'
-    }
-    return () => {
-      document.title = prevTitle
-    }
+    document.title = article ? `${article.title} — SabiSafe` : 'Article Not Found — SabiSafe'
+    return () => { document.title = prevTitle }
   }, [slug, article])
 
   const share = async () => {
-    const url = window.location.href.split('#')[0] + '#/learn/' + slug
+    const url = `${window.location.href.split('#')[0]}#/learn/${slug}`
     if (navigator.share) {
       try {
         await navigator.share({ title: article?.title, url })
@@ -121,275 +115,377 @@ export function ArticleView({ slug, onBack, onOpenTool }: ArticleViewProps) {
     setTimeout(() => setCopied(false), 1800)
   }
 
-  if (!article || !meta) {
+  if (!article) {
     return (
-      <main className="article-page-wrap">
-        <div className="learn-not-found">
-          <ShieldCheck size={48} />
-          <h2>Article not found</h2>
-          <p>The safety guide you are looking for doesn't exist or has been moved.</p>
-          <button className="article-back" onClick={onBack}>
-            <ArrowLeft size={16} /> Back to Safety Centre
-          </button>
-        </div>
+      <main className="mx-auto max-w-[780px] px-5 py-20 text-center">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-[14px] bg-[#E6F4F1] text-[#0F766E]">
+          <ShieldCheck size={28} />
+        </span>
+        <h2 className="mt-4 text-[24px] font-semibold text-[#0D261F]">Article not found</h2>
+        <p className="mt-2 text-[15px] text-[#475953]">The safety guide you are looking for doesn&apos;t exist or has been moved.</p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-6 inline-flex items-center gap-2 rounded-[10px] bg-[#0F766E] px-5 py-2.5 text-[14px] font-medium text-white"
+        >
+          <ArrowLeft size={16} /> Back to Safety Centre
+        </button>
       </main>
     )
   }
 
-  const CatIcon = meta.icon
+  const style = CATEGORY_STYLE[article.category]
+  const CatIcon = style.icon
 
   return (
-    <main className="article-page-wrap">
-      <article className="article-view">
-        <ReadingProgressBar />
-
-        {/* Breadcrumbs */}
-        <nav className="article-breadcrumbs" aria-label="Breadcrumb">
-          <button className="breadcrumb-link" onClick={onBack}>
-            Safety centre
+    <main className="bg-white pb-20 pt-8">
+      <ReadingProgressBar />
+      <article className="mx-auto max-w-[800px] px-5 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 rounded-[10px] border border-[#E4E6E1] bg-white px-4 py-2 text-[13px] font-medium text-[#0D261F] transition hover:border-[#0F766E] hover:bg-[#E6F4F1]"
+          >
+            <ArrowLeft size={15} className="text-[#0F766E]" /> Back to Safety Centre
           </button>
-          <ChevronRight size={13} className="breadcrumb-sep" />
-          <span className="breadcrumb-cat">{article.category}</span>
-          <ChevronRight size={13} className="breadcrumb-sep" />
-          <span className="breadcrumb-current">{article.title}</span>
-        </nav>
-
-        {/* Header actions */}
-        <header className="article-header">
-          <button className="article-back" onClick={onBack} aria-label="Back to Safety Centre">
-            <ArrowLeft size={16} /> Back to Safety Centre
+          <button
+            type="button"
+            onClick={() => void share()}
+            className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#F6F5F1] px-4 py-2 text-[13px] font-medium text-[#0D261F] transition hover:bg-[#E6F4F1]"
+          >
+            {copied ? <><Check size={14} className="text-[#146C43]" /> Copied</> : <><Share2 size={14} className="text-[#0F766E]" /> Share</>}
           </button>
-          <button className="article-share" onClick={() => void share()}>
-            {copied ? <><Check size={15} /> Copied</> : <><Share2 size={15} /> Share</>}
-          </button>
-        </header>
+        </div>
 
-        {/* Article hero (sitting directly on page, no big bordered box) */}
-        <div className="article-hero">
-          <div className="article-cat-tag" style={{ color: meta.colour, background: meta.bg }}>
-            <CatIcon size={12} />
-            {article.category}
-          </div>
-          <h1 className="article-title">{article.title}</h1>
-          <div className="article-meta">
-            <span><Clock size={13} /> {article.readMinutes} min read</span>
+        <header className="mt-8 border-b border-[#EFECE4] pb-7">
+          <span className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 font-mono text-[11px] font-medium ${style.pill}`}>
+            <CatIcon size={12} /> {article.category}
+          </span>
+          <h1 className="mt-4 text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] text-[#0D261F] sm:text-[38px]">
+            {article.title}
+          </h1>
+          <div className="mt-3 flex flex-wrap items-center gap-4 font-mono text-[12px] text-[#768781]">
+            <span className="inline-flex items-center gap-1"><Clock size={12} /> {article.readMinutes} min read</span>
             <span>{new Date(article.publishedAt).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
           </div>
 
           <button
-            className={'pidgin-toggle' + (pidginOpen ? ' open' : '')}
-            onClick={() => setPidginOpen((v) => !v)}
+            type="button"
+            onClick={() => setPidginOpen((value) => !value)}
             aria-expanded={pidginOpen}
+            className="mt-5 inline-flex items-center gap-2 rounded-[10px] border border-[#CBE3DD] bg-[#E6F4F1]/70 px-4 py-2 text-[13px] font-medium text-[#0D261F] transition hover:bg-[#E6F4F1]"
           >
             <span>Short version in Pidgin</span>
-            <ChevronRight size={15} className="pidgin-chevron" />
+            <ChevronRight size={15} className={`text-[#0F766E] transition ${pidginOpen ? 'rotate-90' : ''}`} />
           </button>
+
           {pidginOpen && (
-            <div className="pidgin-box">
-              <p>{article.pidginSummary}</p>
+            <div className="mt-3 rounded-[14px] border border-[#CBE3DD] bg-[#E6F4F1]/60 p-4 text-[14.5px] leading-6 text-[#0D261F]">
+              {article.pidginSummary}
             </div>
           )}
+        </header>
+
+        <div className="pt-2">
+          {article.body.map((block) => (
+            <BlockRenderer
+              key={block.type === 'list' ? `list-${block.items[0] ?? ''}` : `${block.type}-${block.text.slice(0, 40)}`}
+              block={block}
+            />
+          ))}
         </div>
 
-        {/* Article body */}
-        <div className="article-body">
-          {article.body.map((block, i) => <BlockRenderer key={i} block={block} />)}
-        </div>
-
-        {/* Try it yourself */}
-        <div className="article-try-card">
-          <span className="try-icon"><ShieldCheck size={22} /></span>
-          <div>
-            <strong>Try it yourself</strong>
-            <p>Paste a real example into SabiSafe and see the evidence analysis in seconds.</p>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-[#CBE3DD] bg-[#E6F4F1] p-6">
+          <div className="flex items-start gap-3.5">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#0F766E] text-white">
+              <ShieldCheck size={20} />
+            </span>
+            <div>
+              <strong className="block text-[16px] font-semibold text-[#0D261F]">Try it yourself</strong>
+              <p className="mt-0.5 text-[13.5px] text-[#475953]">
+                Paste a real message, link, or receipt into SabiSafe and inspect the evidence in seconds.
+              </p>
+            </div>
           </div>
-          <button className="try-btn" onClick={() => onOpenTool(article.relatedTool)}>
+          <button
+            type="button"
+            onClick={() => onOpenTool(article.relatedTool)}
+            className="inline-flex items-center gap-2 rounded-[12px] bg-[#0D261F] px-5 py-3 text-[13.5px] font-medium text-white transition hover:bg-[#173D32]"
+          >
             Open {TOOL_LABELS[article.relatedTool]} <ArrowRight size={15} />
           </button>
         </div>
 
-        {/* Read next */}
         {related.length > 0 && (
-          <div className="article-read-next">
-            <h3>Read next</h3>
-            <div className="read-next-grid">
+          <section className="mt-12 border-t border-[#EFECE4] pt-8">
+            <h3 className="text-[20px] font-semibold text-[#0D261F]">Read next</h3>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {related.map((rel) => {
-                const rm = CATEGORY_META[rel.category]
-                const RI = rm.icon
+                const relStyle = CATEGORY_STYLE[rel.category]
                 return (
-                  <button key={rel.slug} className="read-next-card" onClick={() => {
-                    window.location.hash = '/learn/' + rel.slug
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
-                  }}>
-                    <div className="rnc-cat" style={{ color: rm.colour, background: rm.bg }}>
-                      <RI size={11} /> {rel.category}
-                    </div>
-                    <strong>{rel.title}</strong>
-                    <span><Clock size={11} /> {rel.readMinutes} min</span>
+                  <button
+                    key={rel.slug}
+                    type="button"
+                    onClick={() => {
+                      window.location.hash = `/learn/${rel.slug}`
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className="flex flex-col items-start rounded-[16px] border border-[#E4E6E1] bg-[#FAF9F6] p-5 text-left transition hover:border-[#0F766E] hover:bg-white"
+                  >
+                    <span className={`rounded-[7px] px-2.5 py-0.5 font-mono text-[10.5px] font-medium ${relStyle.pill}`}>
+                      {rel.category}
+                    </span>
+                    <strong className="mt-3 text-[15.5px] font-semibold leading-snug text-[#0D261F]">{rel.title}</strong>
+                    <span className="mt-2 inline-flex items-center gap-1 font-mono text-[11.5px] text-[#768781]">
+                      <Clock size={12} /> {rel.readMinutes} min read
+                    </span>
                   </button>
                 )
               })}
             </div>
-          </div>
+          </section>
         )}
       </article>
     </main>
   )
 }
 
-// ── Article card ─────────────────────────────────────────────────
-function ArticleCard({ article, featured = false, onClick }: { article: Article; featured?: boolean; onClick: () => void }) {
-  const meta = CATEGORY_META[article.category]
-  const CatIcon = meta.icon
+function ArticleCard({ article, onClick }: { article: Article; onClick: () => void }) {
+  const style = CATEGORY_STYLE[article.category]
+  const CatIcon = style.icon
   return (
     <button
-      className={'article-card' + (featured ? ' article-card-featured' : '')}
+      type="button"
       onClick={onClick}
+      className="group flex flex-col overflow-hidden rounded-[18px] border border-[#E4E6E1] bg-white text-left transition hover:border-[#0F766E]"
     >
-      <div className="ac-cat-tag" style={{ color: meta.colour, background: meta.bg }}>
-        <CatIcon size={11} /> {article.category}
+      <div className={`flex h-[116px] w-full flex-col justify-between border-b border-[#EFECE4] p-5 ${style.tint}`}>
+        <span className={`inline-flex w-fit items-center gap-1.5 rounded-[7px] px-2.5 py-1 font-mono text-[10.5px] font-medium ${style.pill}`}>
+          <CatIcon size={11} /> {article.category}
+        </span>
+        <span className="self-end text-[#0F766E]/25 transition group-hover:text-[#0F766E]/55">
+          <CatIcon size={30} strokeWidth={1.6} />
+        </span>
       </div>
-      <h3 className="ac-title">{article.title}</h3>
-      <p className="ac-excerpt">{article.excerpt}</p>
-      <div className="ac-footer">
-        <span className="ac-footer-left"><Clock size={12} /> {article.readMinutes} min read</span>
-        <ChevronRight size={14} />
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-center gap-2 font-mono text-[11px] text-[#768781]">
+          <span>{new Date(article.publishedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+          <span>·</span>
+          <span>{article.readMinutes} min read</span>
+        </div>
+        <h3 className="mt-2 text-[16.5px] font-semibold leading-snug text-[#0D261F] group-hover:text-[#0F766E]">
+          {article.title}
+        </h3>
+        <p className="mt-2 line-clamp-2 flex-1 text-[13px] leading-relaxed text-[#475953]">
+          {article.excerpt}
+        </p>
+        <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0F766E]">
+          Read guide <ChevronRight size={14} />
+        </span>
       </div>
     </button>
   )
 }
 
-// ── Quick rules strip ────────────────────────────────────────────
-function QuickRules({ onCheck }: { onCheck?: () => void }) {
-  const rules = [
-    { icon: LockKeyhole, text: 'Never share your OTP, PIN, or password with anyone' },
-    { icon: Link2,       text: 'Check the real domain before typing credentials' },
-    { icon: ReceiptText, text: 'Screenshots are not payments — verify in your app' },
-    { icon: PhoneCall,   text: 'Hang up on pressure calls; call back on official numbers' },
-  ]
-  return (
-    <div className="quick-rules">
-      <div className="qr-header">
-        <span>QUICK RULES</span>
-        {onCheck && (
-          <button className="qr-check-btn" onClick={onCheck}>
-            Run a check <ExternalLink size={12} />
-          </button>
-        )}
-      </div>
-      <div className="qr-strip">
-        {rules.map((r) => {
-          const Icon = r.icon
-          return (
-            <div key={r.text} className="qr-item">
-              <span className="qr-icon"><Icon size={15} /></span>
-              <span>{r.text}</span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-// ── Learn list view ──────────────────────────────────────────────
-interface LearnListProps {
-  onOpenArticle: (slug: string) => void
-  onCheck?: () => void
-}
-
-function LearnList({ onOpenArticle, onCheck }: LearnListProps) {
-  const [activeCategory, setActiveCategory] = useState<ArticleCategory | null>(null)
-  const filtered = activeCategory ? articles.filter((a) => a.category === activeCategory) : articles
-  const [featured, ...rest] = filtered
-
-  return (
-    <div className="learn-section">
-      <div className="learn-header">
-        <div>
-          <span className="learn-kicker">SAFETY CENTRE</span>
-          <h2 className="learn-title">Know the pattern before it reaches you</h2>
-          <p className="learn-subtitle">8 guides on the scams most likely to target you in Nigeria.</p>
-        </div>
-        <div className="learn-header-tile">
-          <BookOpen size={26} className="learn-header-icon" />
-        </div>
-      </div>
-
-      <QuickRules onCheck={onCheck} />
-
-      {/* Category chips */}
-      <div className="learn-filters" role="group" aria-label="Filter by category">
-        <button
-          className={'learn-chip' + (!activeCategory ? ' active' : '')}
-          onClick={() => setActiveCategory(null)}
-        >
-          <Filter size={12} /> All
-        </button>
-        {CATEGORIES.map((cat) => {
-          const m = CATEGORY_META[cat]
-          const CI = m.icon
-          return (
-            <button
-              key={cat}
-              className={'learn-chip' + (activeCategory === cat ? ' active' : '')}
-              style={activeCategory === cat ? { background: m.bg, color: m.colour, borderColor: m.colour + '40' } : {}}
-              onClick={() => setActiveCategory(cat === activeCategory ? null : cat)}
-            >
-              <CI size={12} /> {cat}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Article grid */}
-      <div className="learn-grid">
-        {featured && (
-          <ArticleCard article={featured} featured onClick={() => onOpenArticle(featured.slug)} />
-        )}
-        {rest.map((article) => (
-          <ArticleCard key={article.slug} article={article} onClick={() => onOpenArticle(article.slug)} />
-        ))}
-      </div>
-
-      {filtered.length === 0 && (
-        <div className="learn-empty">
-          <BookOpen size={32} />
-          <strong>No articles in this category yet</strong>
-        </div>
-      )}
-
-      {/* Report centre */}
-      <div className="report-centre">
-        <div>
-          <span className="section-kicker">REPORT CENTRE</span>
-          <h3>Preserve evidence before you report</h3>
-          <p>Download or print the SabiSafe analysis, keep the original message or receipt, then contact your bank or the impersonated organisation through a verified channel.</p>
-        </div>
-        <button className="report-centre-btn" onClick={onCheck}>
-          Analyse evidence <ExternalLink size={16} />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ── Main export ─────────────────────────────────────────────────
 export interface LearnSectionProps {
   onOpenTool?: (tool: string) => void
   onCheck?: () => void
+  compact?: boolean
 }
 
-export function LearnSection({ onCheck }: LearnSectionProps) {
+export function LearnSection({ onCheck, compact = false }: LearnSectionProps) {
+  const [activeCategory, setActiveCategory] = useState<ArticleCategory | null>(null)
+  const [query, setQuery] = useState('')
+
   const openArticle = (slug: string) => {
-    window.location.hash = '/learn/' + slug
+    window.location.hash = `/learn/${slug}`
   }
 
+  const normalizedQuery = query.trim().toLowerCase()
+  const filtered = articles.filter((article) => {
+    const matchesCategory = !activeCategory || article.category === activeCategory
+    const matchesQuery = !normalizedQuery
+      || article.title.toLowerCase().includes(normalizedQuery)
+      || article.excerpt.toLowerCase().includes(normalizedQuery)
+      || article.category.toLowerCase().includes(normalizedQuery)
+    return matchesCategory && matchesQuery
+  })
+
+  const [featured, ...rest] = filtered
+  const popular = articles.slice(1, 5)
+
+  const quickRules = [
+    { icon: LockKeyhole, text: 'Never share your OTP, PIN, or password' },
+    { icon: Link2, text: 'Verify the real domain before signing in' },
+    { icon: ReceiptText, text: 'Screenshots are not credit alerts' },
+    { icon: PhoneCall, text: 'Hang up on pressured calls; call back officially' },
+  ]
+
   return (
-    <LearnList
-      onOpenArticle={openArticle}
-      onCheck={onCheck}
-    />
+    <section id="learn" className={compact ? 'space-y-6' : 'mx-auto max-w-[1240px] space-y-8 px-5 py-16 sm:px-8'}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Safety Centre</span>
+          <h2 className={`mt-1 font-semibold leading-tight tracking-[-0.02em] text-[#0D261F] ${compact ? 'text-[24px]' : 'text-[30px] sm:text-[36px]'}`}>
+            Know the scam playbook before it reaches you.
+          </h2>
+        </div>
+        {onCheck && (
+          <button
+            type="button"
+            onClick={onCheck}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#CBE3DD] bg-[#E6F4F1] px-4 py-2 text-[13px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
+          >
+            Run a check <ArrowUpRight size={15} />
+          </button>
+        )}
+      </div>
+
+      {/* Category filters + search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+          <button
+            type="button"
+            onClick={() => setActiveCategory(null)}
+            className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
+              !activeCategory
+                ? 'bg-[#0D261F] text-white'
+                : 'border border-[#E4E6E1] bg-white text-[#475953] hover:border-[#0F766E] hover:text-[#0D261F]'
+            }`}
+          >
+            All
+          </button>
+          {CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setActiveCategory(category === activeCategory ? null : category)}
+              className={`rounded-[9px] px-3.5 py-1.5 text-[13px] font-medium transition ${
+                activeCategory === category
+                  ? 'bg-[#0D261F] text-white'
+                  : 'border border-[#E4E6E1] bg-white text-[#475953] hover:border-[#0F766E] hover:text-[#0D261F]'
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex h-10 w-full items-center gap-2 rounded-[10px] border border-[#E4E6E1] bg-white px-3.5 sm:w-[250px]">
+          <Search size={15} className="text-[#768781]" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search guides…"
+            aria-label="Search safety guides"
+            className="w-full border-0 bg-transparent text-[13.5px] text-[#0D261F] outline-none placeholder:text-[#768781]"
+          />
+        </div>
+      </div>
+
+      {/* Featured + Popular split */}
+      {featured && !normalizedQuery && !activeCategory && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <button
+            type="button"
+            onClick={() => openArticle(featured.slug)}
+            className="group flex flex-col justify-between rounded-[20px] bg-[#0D261F] p-7 text-left text-white transition hover:bg-[#12332A] lg:col-span-8 lg:min-h-[320px]"
+          >
+            <span className="inline-flex w-fit rounded-[8px] bg-[#0F766E] px-3 py-1 font-mono text-[11px] font-medium text-white">
+              FEATURED · {featured.category.toUpperCase()}
+            </span>
+            <div className="mt-10">
+              <h3 className="text-[24px] font-semibold leading-snug tracking-[-0.02em] text-white sm:text-[30px]">
+                {featured.title}
+              </h3>
+              <p className="mt-2.5 max-w-[540px] text-[14.5px] leading-relaxed text-[#B9D1CA]">
+                {featured.excerpt}
+              </p>
+              <div className="mt-5 flex items-center justify-between font-mono text-[12px] text-[#7EE2CE]">
+                <span>{featured.readMinutes} min read · English &amp; Pidgin</span>
+                <span className="inline-flex items-center gap-1 font-sans text-[13px] font-medium text-white">
+                  Read guide <ArrowUpRight size={15} />
+                </span>
+              </div>
+            </div>
+          </button>
+
+          <aside className="rounded-[20px] border border-[#E4E6E1] bg-white p-6 lg:col-span-4">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F766E]">Popular guides</h3>
+            <div className="mt-4 divide-y divide-[#EFECE4]">
+              {popular.map((item) => (
+                <button
+                  key={item.slug}
+                  type="button"
+                  onClick={() => openArticle(item.slug)}
+                  className="block w-full py-3.5 text-left first:pt-0 last:pb-0"
+                >
+                  <span className="font-mono text-[10.5px] text-[#768781]">
+                    {item.category} · {item.readMinutes} min
+                  </span>
+                  <strong className="mt-0.5 block text-[14px] font-semibold leading-snug text-[#0D261F] hover:text-[#0F766E]">
+                    {item.title}
+                  </strong>
+                </button>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Article grid */}
+      {filtered.length > 0 ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {(activeCategory || normalizedQuery ? filtered : rest).map((article) => (
+            <ArticleCard key={article.slug} article={article} onClick={() => openArticle(article.slug)} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center rounded-[18px] border border-[#E4E6E1] bg-white py-12 text-center">
+          <BookOpen size={26} className="text-[#0F766E]" />
+          <strong className="mt-3 text-[15.5px] font-semibold text-[#0D261F]">No guides match &ldquo;{query}&rdquo;</strong>
+          <button
+            type="button"
+            onClick={() => { setQuery(''); setActiveCategory(null) }}
+            className="mt-3 rounded-[9px] bg-[#E6F4F1] px-4 py-1.5 text-[13px] font-medium text-[#0F766E]"
+          >
+            Reset filters
+          </button>
+        </div>
+      )}
+
+      {/* Quick rules strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {quickRules.map((rule) => (
+          <div key={rule.text} className="flex items-center gap-3 rounded-[14px] border border-[#E4E6E1] bg-white p-4">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#E6F4F1] text-[#0F766E]">
+              <rule.icon size={16} />
+            </span>
+            <span className="text-[13px] font-medium leading-snug text-[#0D261F]">{rule.text}</span>
+          </div>
+        ))}
+      </div>
+
+      {onCheck && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-[#E4E6E1] bg-white px-6 py-5">
+          <div>
+            <strong className="block text-[16px] font-semibold text-[#0D261F]">Preserve evidence before you report</strong>
+            <p className="mt-0.5 text-[13.5px] text-[#475953]">
+              Download or print the SabiSafe analysis, then contact your bank through its official app or helpline.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCheck}
+            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#0F766E] px-5 text-[13.5px] font-medium text-white transition hover:bg-[#0B5E58]"
+          >
+            Analyse evidence <ArrowUpRight size={15} />
+          </button>
+        </div>
+      )}
+    </section>
   )
 }
 

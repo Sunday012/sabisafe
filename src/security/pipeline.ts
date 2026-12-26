@@ -38,7 +38,7 @@ export function runFraudAnalysis({ text, claimedBrand = '', now = () => new Date
       interactionPoints: scoring.interactionPoints,
       interactions: scoring.interactions,
       detectorsRun: [...new Set<EvidenceSource>(['message-language', 'url-intelligence', ...additionalEvidence.map((item) => item.source)])],
-      policyVersion: '2026.10',
+      policyVersion: '2026.12',
     },
   }
 }

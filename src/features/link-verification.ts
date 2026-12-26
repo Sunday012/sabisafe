@@ -1,5 +1,3 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
-
 export type LinkInspectionStatus = 'clear' | 'threat' | 'unreachable' | 'unavailable' | 'error'
 
 export interface LiveLinkInspection {
@@ -17,29 +15,18 @@ export interface LiveLinkInspection {
   message?: string
 }
 
-export function unavailableLinkInspection(message: string): LiveLinkInspection {
-  return {
-    status: 'unavailable',
-    reachable: false,
-    threatTypes: [],
-    reputationChecked: false,
-    checkedAt: new Date().toISOString(),
-    message,
-  }
-}
-
 export async function inspectLinkOnline(url: string): Promise<LiveLinkInspection> {
-  if (!isSupabaseConfigured || !supabase) {
-    return unavailableLinkInspection('Online inspection needs the Supabase function to be connected. The local risk checks still ran.')
-  }
-
   try {
-    const { data, error } = await supabase.functions.invoke<LiveLinkInspection>('inspect-link', {
-      body: { url },
+    const response = await fetch('/api/inspect-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
     })
 
-    if (error) throw error
-    if (!data) throw new Error('The inspection service returned no result.')
+    const data = (await response.json()) as LiveLinkInspection & { error?: string }
+    if (!response.ok) {
+      throw new Error(data.error || `Inspection service returned HTTP ${response.status}.`)
+    }
     return data
   } catch (cause) {
     return {

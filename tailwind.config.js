@@ -3,19 +3,21 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: {
-        brand: {
-          50: '#f3f5ff',
-          100: '#e8ebff',
-          300: '#aeb8ff',
-          500: '#6373e8',
-          600: '#5362d8',
-          700: '#444fc0',
-          900: '#24295f',
-        },
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
-      boxShadow: {
-        glass: '0 18px 45px rgba(68, 79, 192, 0.22)',
+      colors: {
+        ink: '#0D261F',
+        emeraldbrand: '#0F766E',
+        emeralddeep: '#0B5E58',
+        muted: '#475953',
+        subtle: '#768781',
+        stonebg: '#F6F5F1',
+        stonecard: '#EFECE4',
+        line: '#E4E6E1',
+        sage: '#E6F4F1',
+        sagestroke: '#CBE3DD',
       },
     },
   },

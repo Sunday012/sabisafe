@@ -1,5 +1,5 @@
 export type Severity = 'medium' | 'high' | 'critical'
-export type EvidenceSource = 'message-language' | 'url-intelligence' | 'payment-intelligence'
+export type EvidenceSource = 'message-language' | 'url-intelligence' | 'payment-intelligence' | 'live-link-inspection'
 export type RiskLevel = 'Low risk' | 'Medium risk' | 'High risk'
 export type ExplanationLanguage = 'english' | 'pidgin'
 

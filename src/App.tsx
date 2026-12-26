@@ -1,68 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Dispatch, MouseEvent as ReactMouseEvent, ReactNode, SetStateAction } from 'react'
-import type { LucideIcon } from 'lucide-react'
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Banknote, BookOpen, Check, ChevronRight,
-  CircleAlert, Clock3, Copy, Download, ExternalLink, FileAudio, FileText, Flag,
-  History, Image as ImageIcon, Languages, Link2, LoaderCircle, LockKeyhole, Menu,
-  Cloud, CloudOff, Home, LogIn, LogOut, Mail, MessageSquareText, Mic2, PhoneCall, Printer, ReceiptText, RefreshCw, Search, Settings2, Smartphone,
-  ShieldCheck, Sparkles, Trash2, Upload, UserRound, Volume2, WalletCards, X,
+  ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight,
+  History, Home, Languages, LockKeyhole, Plus,
+  Settings2, ShieldCheck, Smartphone, Sparkles, UserRound,
 } from 'lucide-react'
-import { analysePayment, analyseText, highlightMessage } from './engine'
+import { analysePayment, analyseText } from './engine'
 import { ArticleView, LearnSection } from './LearnSection'
-import type { AnalysisResult, ExplanationLanguage } from './engine'
-import { clearHistory, loadHistory, saveCheck } from './features/history'
+import { clearHistory, deleteCheck, loadHistory, saveCheck } from './features/history'
 import type { GuardKind, SavedCheck } from './features/history'
-import { transcribeAudio } from './features/transcription'
-import type { TranscriptChunk, TranscriptionProgress } from './features/transcription'
 import { useAccount } from './features/account'
 import type { AccountState } from './features/account'
-import { clearAccountHistory, saveAccountCheck, syncAccountHistory } from './features/account-history'
-import { inspectLinkOnline } from './features/link-verification'
-import type { LiveLinkInspection } from './features/link-verification'
-
-const MESSAGE_EXAMPLE = 'Dear customer, your bank account will be suspended today. Click this link immediately to update your BVN: https://gtbank-secure-update.xyz'
-const CALL_EXAMPLE = "Hello, this is your bank's customer care. Your account will be blocked today. Tell me the OTP we just sent you immediately so I can stop it. Do not contact the branch."
-const PAYMENT_EXAMPLE = 'Proof of payment: NGN 45,000. Status: processing. Please release the goods immediately before the credit alert reflects. Screenshot attached.'
-
-interface GuardDefinition {
-  id: GuardKind
-  label: string
-  shortLabel: string
-  icon: LucideIcon
-  title: string
-  hint: string
-}
-
-const GUARDS: GuardDefinition[] = [
-  { id: 'message', label: 'Message Guard', shortLabel: 'Message', icon: MessageSquareText, title: 'Check a suspicious message', hint: 'Paste an SMS, WhatsApp message, email, or social message.' },
-  { id: 'screenshot', label: 'Screenshot Guard', shortLabel: 'Screenshot', icon: ImageIcon, title: 'Read a suspicious screenshot', hint: 'Extract text locally, review it, then run the same evidence checks.' },
-  { id: 'link', label: 'Link Guard', shortLabel: 'Link', icon: Link2, title: 'Inspect a suspicious link', hint: 'Check the destination, connection, domain pattern, and claimed brand.' },
-  { id: 'call', label: 'Call Guard', shortLabel: 'Call', icon: PhoneCall, title: 'Transcribe and analyse a call', hint: 'Use local Whisper transcription, then flag dangerous moments in the transcript.' },
-  { id: 'payment', label: 'Payment Guard', shortLabel: 'Payment', icon: WalletCards, title: 'Verify payment evidence', hint: 'Review a receipt or alert for amount mismatches, pending status, and release pressure.' },
-]
-
-interface PresentedResult {
-  analysis: AnalysisResult
-  mode: GuardKind
-  transcriptChunks?: TranscriptChunk[]
-  sourceName?: string
-  linkInspection?: LiveLinkInspection
-}
-
-function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true">
-    <svg width="39" height="39" viewBox="0 0 64 64" fill="none">
-      <path d="M49.8 16.3C44.6 9.7 36.5 6.2 27.4 7.1 17 8.1 9.8 14.4 9.8 23.1c0 9.1 7.2 13.8 18.4 15.3l6.4.9c4.8.7 7.1 2.2 6.8 5-.4 3.7-4.7 6-10 6-7.1 0-12.8-2.9-17.2-8.1L5.7 50c6.2 8.2 15.3 12.4 25.7 12 13.8-.5 23.1-7.5 23.1-18.1 0-10.2-7.7-14.6-19.1-16.2l-6.2-.9c-4.5-.6-6.8-2-6.8-4.5 0-3 3.4-5.2 7.9-5.2 5.3 0 9.6 2.1 12.8 6.3l6.7-7.1Z" fill="currentColor" />
-      <path d="M52.8 2.3c.8 5.6 3.9 8.8 9.2 9.7-5.3.9-8.4 4.1-9.2 9.7-.9-5.6-4-8.8-9.3-9.7 5.3-.9 8.4-4.1 9.3-9.7Z" fill="currentColor" />
-    </svg>
-  </span>
-}
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
-}
+import { clearAccountHistory, deleteAccountCheck, saveAccountCheck, syncAccountHistory } from './features/account-history'
+import { loadPreferences, savePreferences } from './features/preferences'
+import type { AppPreferences } from './features/preferences'
+import { AccountSheet } from './components/AccountSheet'
+import { BrandMark } from './components/BrandMark'
+import { GuardList, GuardWorkspace } from './components/GuardWorkspace'
+import { GUARDS } from './components/guards'
+import type { BeforeInstallPromptEvent, PresentedResult, SyncState } from './components/guards'
+import { HistorySection } from './components/HistorySection'
+import { Header, MobileNavigation, MobileOnboarding } from './components/Navigation'
+import type { MobileView } from './components/Navigation'
+import { ResultView } from './components/ResultView'
 
 function useInstallPrompt(): [BeforeInstallPromptEvent | null, () => Promise<void>] {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
@@ -91,481 +50,10 @@ function useInstallPrompt(): [BeforeInstallPromptEvent | null, () => Promise<voi
   return [installPrompt, install]
 }
 
-function Header({ inDashboard, onEnterApp, onProfile, signedIn, installPrompt, onInstall }: { inDashboard: boolean; onEnterApp: () => void; onProfile: () => void; signedIn: boolean; installPrompt: BeforeInstallPromptEvent | null; onInstall: () => Promise<void> }) {
-  const [open, setOpen] = useState(false)
-
-  return <header className="header">
-    <a className="brand" href="#top"><BrandMark /><span>SabiSafe</span></a>
-    <nav className={open ? 'nav open' : 'nav'}>
-      <button className="nav-action" onClick={() => { onEnterApp(); setOpen(false) }}>{inDashboard ? 'New safety check' : 'Open dashboard'}</button>
-      {inDashboard && <a href="#history" onClick={() => setOpen(false)}>Recent checks</a>}
-      <a href="#learn" onClick={() => setOpen(false)}>Safety centre</a>
-      {installPrompt && <button className="install-button border border-white/30 bg-gradient-to-br from-brand-500/95 to-brand-700/90 shadow-glass backdrop-blur-xl hover:from-brand-600 hover:to-brand-700" onClick={() => { void onInstall(); setOpen(false) }}><Smartphone size={15} /> Install app</button>}
-      <span className="local-badge"><LockKeyhole size={14} /> Local first</span>
-      <button className="header-profile" onClick={() => { onProfile(); setOpen(false) }}><UserRound size={16} /> {signedIn ? 'Profile' : 'Sign in'}</button>
-    </nav>
-    <button className="menu-button" aria-label="Toggle menu" onClick={() => setOpen((value) => !value)}>{open ? <X /> : <Menu />}</button>
-  </header>
-}
-
-function ModeTabs({ mode, setMode }: { mode: GuardKind; setMode: (mode: GuardKind) => void }) {
-  return <div className="mode-tabs" role="tablist" aria-label="Protection tools">
-    {GUARDS.map((guard) => <button key={guard.id} role="tab" aria-selected={mode === guard.id} className={mode === guard.id ? 'active' : ''} onClick={() => setMode(guard.id)}><guard.icon size={18} /><span>{guard.shortLabel}</span></button>)}
-  </div>
-}
-
-function PrimaryButton({ children, disabled, onClick }: { children: ReactNode; disabled?: boolean; onClick: () => void }) {
-  return <button className="primary-button" disabled={disabled} onClick={onClick}>{children}</button>
-}
-
-function TextArea({ value, setValue, label, placeholder }: { value: string; setValue: Dispatch<SetStateAction<string>>; label: string; placeholder: string }) {
-  return <div className="textarea-wrap">
-    <label className="sr-only" htmlFor={`text-${label}`}>{label}</label>
-    <textarea id={`text-${label}`} value={value} onChange={(event) => setValue(event.target.value)} placeholder={placeholder} maxLength={4000} />
-    <span className="char-count">{value.length}/4000</span>
-  </div>
-}
-
-interface PanelProps {
-  loading: boolean
-  onResult: (result: PresentedResult) => void
-}
-
-function MessagePanel({ loading, onResult }: PanelProps) {
-  const [value, setValue] = useState('')
-  return <>
-    <TextArea value={value} setValue={setValue} label="Suspicious message" placeholder="Paste the suspicious message here…" />
-    <div className="input-helper"><button onClick={() => setValue(MESSAGE_EXAMPLE)}><Sparkles size={15} /> Load phishing example</button><span>Works offline</span></div>
-    <PrimaryButton disabled={!value.trim() || loading} onClick={() => onResult({ analysis: analyseText(value), mode: 'message' })}>Analyse message <ArrowRight size={18} /></PrimaryButton>
-  </>
-}
-
-async function extractImageText(file: File, onProgress: (message: string) => void): Promise<string> {
-  const { recognize } = await import('tesseract.js')
-  const { data } = await recognize(file, 'eng', {
-    logger: (event) => {
-      const percent = event.progress ? ` ${Math.round(event.progress * 100)}%` : ''
-      onProgress(`${event.status.replace(/_/g, ' ')}${percent}`)
-    }
-  })
-  return data.text.trim()
-}
-
-function ScreenshotPanel({ loading, onResult }: PanelProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [value, setValue] = useState('')
-  const [fileName, setFileName] = useState('')
-  const [status, setStatus] = useState('')
-  const [ocrLoading, setOcrLoading] = useState(false)
-
-  const chooseImage = async (file?: File) => {
-    if (!file) return
-    setFileName(file.name)
-    setStatus('Preparing OCR…')
-    setOcrLoading(true)
-    setValue('')
-    try {
-      const text = await extractImageText(file, setStatus)
-      setValue(text)
-      setStatus(text ? 'Text extracted. Review it before analysis.' : 'No readable text was found. Try a clearer image.')
-    } catch {
-      setStatus('Text extraction failed. Your image was not uploaded; try another file.')
-    } finally {
-      setOcrLoading(false)
-    }
-  }
-
-  return <>
-    <button className="drop-zone compact" onClick={() => inputRef.current?.click()}>
-      <span className="upload-circle">{ocrLoading ? <LoaderCircle className="spin" /> : <ImageIcon />}</span>
-      <strong>{fileName || 'Choose a screenshot'}</strong>
-      <span>PNG, JPG or WEBP · OCR runs in this browser</span>
-    </button>
-    <input ref={inputRef} hidden type="file" accept="image/*" onChange={(event) => chooseImage(event.target.files?.[0])} />
-    {status && <div className={value ? 'status-note success' : 'status-note'}>{ocrLoading ? <LoaderCircle className="spin" size={15} /> : <FileText size={15} />}{status}</div>}
-    {value && <TextArea value={value} setValue={setValue} label="Extracted screenshot text" placeholder="Extracted text appears here…" />}
-    <PrimaryButton disabled={!value.trim() || loading || ocrLoading} onClick={() => onResult({ analysis: analyseText(value), mode: 'screenshot', sourceName: fileName })}>Analyse screenshot text <ArrowRight size={18} /></PrimaryButton>
-  </>
-}
-
-function LinkPanel({ loading, onResult }: PanelProps) {
-  const [value, setValue] = useState('')
-  const [brand, setBrand] = useState('')
-  const [inspecting, setInspecting] = useState(false)
-
-  const inspect = async () => {
-    if (!value.trim() || inspecting) return
-    setInspecting(true)
-    const analysis = analyseText(value, brand.trim())
-    const linkInspection = await inspectLinkOnline(value.trim())
-    setInspecting(false)
-    onResult({ analysis, mode: 'link', linkInspection })
-  }
-
-  return <>
-    <label className="field-label" htmlFor="url">Suspicious link</label>
-    <div className="single-input"><Link2 size={19} /><input id="url" value={value} onChange={(event) => setValue(event.target.value)} placeholder="https://secure-bank-update.xyz" /></div>
-    <label className="field-label optional" htmlFor="brand">Who does it claim to be? <span>Optional</span></label>
-    <div className="single-input"><BadgeCheck size={19} /><input id="brand" value={brand} onChange={(event) => setBrand(event.target.value)} placeholder="e.g. GTBank, Jumia or Netflix" /></div>
-    <p className="field-help">Add the name only if the message claims the link belongs to a company. This helps detect lookalike domains.</p>
-    <PrimaryButton disabled={!value.trim() || loading || inspecting} onClick={() => void inspect()}>{inspecting ? <><LoaderCircle className="spin" size={18} /> Checking destination…</> : <>Inspect link <Search size={18} /></>}</PrimaryButton>
-  </>
-}
-
-function LinkInspectionCard({ inspection }: { inspection: LiveLinkInspection }) {
-  const danger = inspection.status === 'threat'
-  const unavailable = inspection.status === 'unavailable' || inspection.status === 'error' || inspection.status === 'unreachable'
-  const title = danger
-    ? 'Known threat match found'
-    : inspection.status === 'clear'
-      ? inspection.reputationChecked ? 'No known threat match found' : 'Destination reached'
-      : inspection.status === 'unreachable' ? 'Destination could not be reached' : 'Online inspection unavailable'
-  const hostname = (() => {
-    try { return inspection.finalUrl ? new URL(inspection.finalUrl).hostname : '' } catch { return '' }
-  })()
-  const tone = danger
-    ? 'border-red-200 bg-red-50/80 text-red-950'
-    : unavailable
-      ? 'border-slate-200 bg-slate-50/80 text-slate-800'
-      : 'border-brand-200 bg-brand-50/70 text-slate-900'
-  const iconTone = danger
-    ? 'bg-red-100 text-red-600'
-    : unavailable ? 'bg-slate-200 text-slate-600' : 'bg-brand-100 text-brand-600'
-
-  return <article className={`my-5 rounded-[1.4rem] border p-5 shadow-sm backdrop-blur-xl sm:p-6 ${tone}`}>
-    <div className="flex items-center gap-3">
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${iconTone}`}>{danger || unavailable ? <CircleAlert size={20} /> : <BadgeCheck size={20} />}</span>
-      <div><small className="text-[0.65rem] font-extrabold tracking-[0.16em] text-current opacity-60">LIVE DESTINATION CHECK</small><h3 className="m-0 text-lg font-extrabold">{title}</h3></div>
-    </div>
-    {inspection.message && <p className="mb-0 mt-3 text-sm leading-6 opacity-75">{inspection.message}</p>}
-    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {hostname && <span className="rounded-xl bg-white/70 p-3 text-xs"><strong className="mb-1 block opacity-55">Destination</strong><span className="block truncate font-bold">{hostname}</span></span>}
-      {typeof inspection.httpStatus === 'number' && <span className="rounded-xl bg-white/70 p-3 text-xs"><strong className="mb-1 block opacity-55">Response</strong><span className="font-bold">HTTP {inspection.httpStatus}</span></span>}
-      {inspection.reachable && <span className="rounded-xl bg-white/70 p-3 text-xs"><strong className="mb-1 block opacity-55">Connection</strong><span className="font-bold">{inspection.usesHttps ? 'HTTPS' : 'Not HTTPS'}</span></span>}
-      {typeof inspection.redirectCount === 'number' && <span className="rounded-xl bg-white/70 p-3 text-xs"><strong className="mb-1 block opacity-55">Redirects</strong><span className="font-bold">{inspection.redirectCount}</span></span>}
-    </div>
-    {inspection.pageTitle && <div className="mt-3 rounded-xl bg-white/70 p-3 text-sm"><strong className="mb-1 block text-xs opacity-55">Page title</strong><span className="font-bold">{inspection.pageTitle}</span>{inspection.description && <p className="mb-0 mt-1 text-xs leading-5 opacity-70">{inspection.description}</p>}</div>}
-    {inspection.threatTypes.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{inspection.threatTypes.map((threat) => <span className="rounded-full bg-red-600 px-3 py-1 text-[0.65rem] font-extrabold uppercase tracking-wide text-white" key={threat}>{threat.replaceAll('_', ' ')}</span>)}</div>}
-    <small className="mt-4 block border-t border-current/10 pt-3 text-[0.7rem] leading-5 opacity-60">A clean result is not a guarantee. Confirm important links through the organisation's official app or website.</small>
-  </article>
-}
-
-function formatProgress(progress: TranscriptionProgress): string {
-  if (progress.status === 'transcribing') return 'Transcribing audio locally…'
-  if (typeof progress.progress === 'number') return `${progress.status.replace(/_/g, ' ')} ${Math.round(progress.progress)}%`
-  return progress.status.replace(/_/g, ' ')
-}
-
-function CallPanel({ loading, onResult }: PanelProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [audioUrl, setAudioUrl] = useState('')
-  const [status, setStatus] = useState('')
-  const [transcribing, setTranscribing] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!file) {
-      setAudioUrl('')
-      return undefined
-    }
-    const nextUrl = URL.createObjectURL(file)
-    setAudioUrl(nextUrl)
-    return () => URL.revokeObjectURL(nextUrl)
-  }, [file])
-
-  const selectFile = (next?: File) => {
-    if (!next) return
-    setFile(next)
-    setStatus('Ready to transcribe')
-    setError('')
-  }
-
-  const runTranscription = async () => {
-    if (!file) return
-    setTranscribing(true)
-    setError('')
-    try {
-      const transcript = await transcribeAudio(file, (progress) => setStatus(formatProgress(progress)))
-      if (!transcript.text) throw new Error('No speech was detected')
-      setStatus(`Transcribed locally with ${transcript.device === 'webgpu' ? 'WebGPU' : 'WebAssembly'}`)
-      onResult({ analysis: analyseText(transcript.text), mode: 'call', transcriptChunks: transcript.chunks, sourceName: file.name })
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Transcription failed. Try a shorter, clearer recording.')
-    } finally {
-      setTranscribing(false)
-    }
-  }
-
-  return <>
-    <button className="drop-zone" onClick={() => inputRef.current?.click()}>
-      <span className="upload-circle">{transcribing ? <LoaderCircle className="spin" /> : <FileAudio />}</span>
-      <strong>{file?.name || 'Choose a call recording'}</strong>
-      <span>MP3, WAV or M4A · clearer audio gives better results</span>
-    </button>
-    <input ref={inputRef} hidden type="file" accept="audio/*" onChange={(event) => selectFile(event.target.files?.[0])} />
-    {audioUrl && <audio className="audio-player" controls src={audioUrl}>Your browser does not support audio playback.</audio>}
-    <div className="model-note"><LockKeyhole size={16} /><span>Audio stays in your browser. The first use downloads and caches the transcription model.</span></div>
-    {status && <div className="status-note"><LoaderCircle className={transcribing ? 'spin' : ''} size={15} />{status}</div>}
-    {error && <div className="status-note error"><CircleAlert size={15} />{error}</div>}
-    <div className="split-actions">
-      <PrimaryButton disabled={!file || loading || transcribing} onClick={runTranscription}>{transcribing ? <><LoaderCircle className="spin" size={18} /> Working…</> : <><Mic2 size={18} /> Transcribe and analyse</>}</PrimaryButton>
-      <button className="secondary-button" disabled={loading || transcribing} onClick={() => onResult({ analysis: analyseText(CALL_EXAMPLE), mode: 'call', sourceName: 'Example transcript' })}>Use transcript demo</button>
-    </div>
-  </>
-}
-
-function PaymentPanel({ loading, onResult }: PanelProps) {
-  const imageRef = useRef<HTMLInputElement>(null)
-  const [value, setValue] = useState('')
-  const [amount, setAmount] = useState('')
-  const [receiptFile, setReceiptFile] = useState<File | null>(null)
-  const [ocrStatus, setOcrStatus] = useState('')
-  const [ocrLoading, setOcrLoading] = useState(false)
-
-  const readReceipt = async (file?: File) => {
-    if (!file) return
-    setReceiptFile(file)
-    setOcrLoading(true)
-    setOcrStatus('Reading receipt…')
-    try {
-      const text = await extractImageText(file, setOcrStatus)
-      setValue(text)
-      setOcrStatus(text ? 'Receipt text extracted. Confirm the expected amount.' : 'No readable receipt text was found.')
-    } catch {
-      setOcrStatus('Receipt extraction failed. Try a clearer image.')
-    } finally {
-      setOcrLoading(false)
-    }
-  }
-
-  return <>
-    {/* Amount row */}
-    <div className="payment-amount-row">
-      <label className="payment-field-label" htmlFor="expected-amount">
-        <span className="payment-label-text">Expected amount</span>
-        <span className="payment-label-opt">Optional</span>
-      </label>
-      <div className="payment-amount-input">
-        <span className="payment-amount-icon"><Banknote size={18} /></span>
-        <span className="payment-currency">₦</span>
-        <input
-          id="expected-amount"
-          inputMode="decimal"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ''))}
-          placeholder="0.00"
-        />
-        {amount && <span className="payment-amount-badge">set</span>}
-      </div>
-    </div>
-
-    {/* Receipt upload */}
-    <div className="payment-receipt-row">
-      <label className="payment-field-label" htmlFor="receipt-image">
-        <span className="payment-label-text">Receipt image</span>
-        <span className="payment-label-opt">Optional</span>
-      </label>
-      <button
-        className={`payment-receipt-zone${receiptFile ? ' has-file' : ''}`}
-        onClick={() => imageRef.current?.click()}
-        aria-label="Upload receipt image"
-      >
-        <span className="payment-receipt-icon">
-          {ocrLoading ? <LoaderCircle className="spin" size={20} /> : <Upload size={20} />}
-        </span>
-        <span className="payment-receipt-text">
-          <strong>{receiptFile ? receiptFile.name : 'Upload receipt'}</strong>
-          <small>{receiptFile ? 'Tap to replace' : 'PNG, JPG or WEBP'}</small>
-        </span>
-        {receiptFile && <span className="payment-receipt-check"><Check size={14} /></span>}
-      </button>
-      <input id="receipt-image" ref={imageRef} hidden type="file" accept="image/*" onChange={(event) => readReceipt(event.target.files?.[0])} />
-    </div>
-
-    {ocrStatus && (
-      <div className={`status-note${ocrLoading ? '' : value ? ' success' : ''}`}>
-        {ocrLoading ? <LoaderCircle className="spin" size={15} /> : <ReceiptText size={15} />}
-        {ocrStatus}
-      </div>
-    )}
-
-    {/* Evidence textarea */}
-    <div className="payment-evidence-row">
-      <label className="payment-field-label" htmlFor="text-Payment evidence">
-        <span className="payment-label-text">Payment alert or message</span>
-      </label>
-      <TextArea value={value} setValue={setValue} label="Payment evidence" placeholder="Paste the payment alert, receipt text, or buyer's message…" />
-    </div>
-
-    {/* Helper + action */}
-    <div className="payment-actions-row">
-      <button className="payment-example-btn" onClick={() => { setValue(PAYMENT_EXAMPLE); setAmount('50000') }}>
-        <Sparkles size={14} />
-        Load fake payment example
-      </button>
-      <span className="payment-warning-note">
-        <ShieldCheck size={12} />
-        Always confirm inside your own bank app
-      </span>
-    </div>
-
-    <button
-      className="payment-verify-btn"
-      disabled={!value.trim() || loading || ocrLoading}
-      onClick={() => onResult({ analysis: analysePayment(value, amount ? Number(amount) : undefined), mode: 'payment' })}
-    >
-      {loading ? <LoaderCircle className="spin" size={18} /> : <WalletCards size={18} />}
-      Verify payment evidence
-      <ArrowRight size={18} className="payment-btn-arrow" />
-    </button>
-  </>
-}
-
-function GuardList({ onSelect }: { onSelect: (guard: GuardKind) => void }) {
-  return <section className="guard-list" aria-label="Choose a protection tool">
-    <div className="guard-list-header"><span>PROTECTION TOOLS</span><h2>What do you want to check?</h2><p>Choose a tool below to get started.</p></div>
-    <div className="guard-list-items">
-      {GUARDS.map((guard) => <button key={guard.id} className="guard-list-item" onClick={() => onSelect(guard.id)}>
-        <span className="guard-list-icon"><guard.icon size={20} /></span>
-        <div className="guard-list-text"><strong>{guard.label}</strong><small>{guard.hint}</small></div>
-        <ChevronRight size={18} className="guard-list-arrow" />
-      </button>)}
-    </div>
-  </section>
-}
-
-function GuardWorkspace({ onResult, initialMode = 'message', mobile = false }: { onResult: (result: PresentedResult) => void; initialMode?: GuardKind; mobile?: boolean }) {
-  const [mode, setMode] = useState<GuardKind>(initialMode)
-  const [loading, setLoading] = useState(false)
-  const active = GUARDS.find((guard) => guard.id === mode) ?? GUARDS[0]!
-
-  const deliver = (result: PresentedResult) => {
-    setLoading(true)
-    window.setTimeout(() => {
-      onResult(result)
-      setLoading(false)
-      document.querySelector('#result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 350)
-  }
-
-  return <section id="check" className={mobile ? 'workspace mobile-workspace' : 'workspace'} aria-label="SabiSafe protection tools">
-    {!mobile && <ModeTabs mode={mode} setMode={setMode} />}
-    <div className="workspace-body">
-      <div className="workspace-heading"><span className="mini-icon"><active.icon size={21} /></span><div><small>{active.label}</small><h2>{active.title}</h2><p>{active.hint}</p></div></div>
-      {mode === 'message' && <MessagePanel loading={loading} onResult={deliver} />}
-      {mode === 'screenshot' && <ScreenshotPanel loading={loading} onResult={deliver} />}
-      {mode === 'link' && <LinkPanel loading={loading} onResult={deliver} />}
-      {mode === 'call' && <CallPanel loading={loading} onResult={deliver} />}
-      {mode === 'payment' && <PaymentPanel loading={loading} onResult={deliver} />}
-    </div>
-  </section>
-}
-
-function RiskDial({ score }: { score: number }) {
-  const circumference = 2 * Math.PI * 54
-  return <div className="dial-wrap"><svg viewBox="0 0 128 128" className="risk-dial" aria-label={`${score}% risk score`}><circle cx="64" cy="64" r="54" className="dial-track" /><circle cx="64" cy="64" r="54" className="dial-value" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - score / 100)} /></svg><div className="dial-copy"><strong>{score}</strong><span>risk score</span></div></div>
-}
-
-function ResultView({ presented, onReset, defaultLanguage = 'english' }: { presented: PresentedResult | null; onReset: () => void; defaultLanguage?: ExplanationLanguage }) {
-  const [language, setLanguage] = useState<ExplanationLanguage>(defaultLanguage)
-  const [copied, setCopied] = useState(false)
-  if (!presented) return null
-  const { analysis: result } = presented
-  const parts = highlightMessage(result.text, result.evidence)
-
-  const copy = async () => {
-    await navigator.clipboard?.writeText(`${result.level} · ${result.score}/100 risk\n${result[language]}\n\n${result.text}`)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
-  }
-  const download = () => {
-    const lines = [
-      'SABISAFE INCIDENT REVIEW', `Tool: ${presented.mode}`, `Risk: ${result.level} (${result.score}/100)`,
-      `Confidence: ${result.confidence}%`, `Category: ${result.scamType}`, '', 'CONTENT REVIEWED', result.text,
-      '', 'EVIDENCE', ...result.evidence.map((item) => `- ${item.title} (+${item.points}): ${item.detail}`),
-      '', 'RECOMMENDED ACTION', result.english, '', `Policy: ${result.trace.policyVersion}`, `Analysed: ${new Date(result.analysedAt).toLocaleString()}`,
-    ]
-    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }))
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `sabisafe-${presented.mode}-report.txt`; anchor.click(); URL.revokeObjectURL(url)
-  }
-  const listen = () => {
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(result[language]); utterance.lang = 'en-NG'; window.speechSynthesis.speak(utterance)
-  }
-
-  return <section id="result" className="result-section">
-    <div className="result-heading"><div><span className="eyebrow"><Sparkles size={14} /> Analysis complete</span><h2>Evidence, not just a warning</h2><p>{presented.sourceName ? `Reviewed ${presented.sourceName}` : 'Review what triggered the result and choose a safer next step.'}</p></div><button className="new-check" onClick={onReset}><RefreshCw size={16} /> New check</button></div>
-    <div className="result-overview">
-      <article className="risk-card"><RiskDial score={result.score} /><div><span className={`risk-pill ${result.level.toLowerCase().replace(' ', '-')}`}><CircleAlert size={14} />{result.level}</span><h3>{result.scamType}</h3><p>{result.evidence.length} evidence signals · {result.confidence}% analysis confidence</p><div className="confidence-track"><span style={{ width: `${result.confidence}%` }} /></div></div></article>
-      <article className="next-action"><span className="action-icon"><ShieldCheck /></span><div><small>SAFEST NEXT ACTION</small><h3>{result.score >= 65 ? 'Stop and verify independently' : 'Pause and confirm before acting'}</h3><p>{result[language]}</p></div></article>
-    </div>
-    {presented.mode === 'link' && presented.linkInspection && <LinkInspectionCard inspection={presented.linkInspection} />}
-    <div className="result-details">
-      <article className="detail-card"><div className="detail-title"><Flag size={19} /><div><h3>Evidence detected</h3><p>Each signal contributed to the score</p></div></div><div className="evidence-list">{result.evidence.length ? result.evidence.map((item) => <div className="evidence-item" key={item.id}><span className={`severity-dot ${item.severity}`} /><div><strong>{item.title}<em>+{item.points}</em></strong><p>{language === 'english' ? item.detail : item.pidgin}</p>{item.excerpt && <small>“{item.excerpt}”</small>}</div></div>) : <div className="safe-empty"><ShieldCheck /> No strong warning pattern was detected.</div>}</div></article>
-      <article className="detail-card"><div className="explain-head"><div className="detail-title"><Languages size={19} /><div><h3>Plain explanation</h3><p>Same verdict, clearer language</p></div></div><div className="language-toggle"><button className={language === 'english' ? 'selected' : ''} onClick={() => setLanguage('english')}>English</button><button className={language === 'pidgin' ? 'selected' : ''} onClick={() => setLanguage('pidgin')}>Pidgin</button></div></div><blockquote>“{result[language]}”</blockquote><button className="text-action" onClick={listen}><Volume2 size={16} /> Listen</button><div className="trace"><strong>How the score was built</strong><span>Base evidence {result.trace.basePoints} points</span><span>Pattern interactions {result.trace.interactionPoints} points</span><span>Policy {result.trace.policyVersion}</span></div></article>
-    </div>
-    {presented.transcriptChunks?.length ? <article className="transcript-card"><div className="detail-title"><Clock3 size={19} /><div><h3>Call timeline</h3><p>Timestamped transcript from the uploaded recording</p></div></div><div className="timeline">{presented.transcriptChunks.map((chunk) => <div key={`${chunk.timestamp[0]}-${chunk.text}`}><time>{Math.floor(chunk.timestamp[0] / 60)}:{String(Math.floor(chunk.timestamp[0] % 60)).padStart(2, '0')}</time><p>{chunk.text}</p></div>)}</div></article> : null}
-    <article className="reviewed-content"><div><FileText size={18} /><span><strong>{presented.mode === 'call' ? 'Transcript reviewed' : 'Content reviewed'}</strong><small>Flagged language is highlighted</small></span><button onClick={copy}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}</button></div><p>{parts.map((part) => part.flagged ? <mark key={part.key}>{part.text}</mark> : <span key={part.key}>{part.text}</span>)}</p></article>
-    <div className="report-actions"><button onClick={download}><Download size={17} /> Download evidence</button><button onClick={() => window.print()}><Printer size={17} /> Print or save PDF</button></div>
-  </section>
-}
-
-function HistorySection({ enabled, setEnabled, history, setHistory, accountBacked = false, onClear }: { enabled: boolean; setEnabled: Dispatch<SetStateAction<boolean>>; history: SavedCheck[]; setHistory: Dispatch<SetStateAction<SavedCheck[]>>; accountBacked?: boolean; onClear?: () => void }) {
-  const toggle = () => {
-    const next = !enabled
-    setEnabled(next)
-    window.localStorage.setItem('sabisafe-history-enabled', String(next))
-  }
-  const clear = () => { clearHistory(); setHistory([]); onClear?.() }
-  return <section id="history" className="history-section"><div className="section-heading"><div><span className="section-kicker">{accountBacked ? 'YOUR ACCOUNT' : 'ON THIS DEVICE'}</span><h2>Recent safety checks</h2><p>{accountBacked ? 'Your checks are protected by your account and available across signed-in devices.' : 'History is off by default. Turn it on only if this is your private device.'}</p></div><button className={enabled ? 'history-toggle enabled' : 'history-toggle'} onClick={toggle} role="switch" aria-checked={enabled}><span />{enabled ? accountBacked ? 'Account sync on' : 'Saving locally' : 'History off'}</button></div>
-    {!enabled ? <div className="empty-history"><History /><div><strong>Nothing is stored</strong><p>Your checks disappear when you refresh unless you enable history.</p></div></div> : history.length ? <div className="history-list">{history.map((item) => <article key={item.id}><span className={`history-score ${item.level.toLowerCase().replace(' ', '-')}`}>{item.score}</span><div><small>{item.mode} · {new Date(item.analysedAt).toLocaleDateString()}</small><strong>{item.scamType}</strong><p>{item.preview}</p></div></article>)}<button className="clear-history" onClick={clear}><Trash2 size={15} /> Clear {accountBacked ? 'account' : 'local'} history</button></div> : <div className="empty-history"><History /><div><strong>History is ready</strong><p>Your next completed check will appear here{accountBacked ? ' and sync to your account.' : ' on this device.'}</p></div></div>}
-  </section>
-}
-
-function SafetyCentre({ onCheck }: { onCheck?: () => void } = {}) {
-  const lessons = [
-    { icon: LockKeyhole, title: 'Guard every secret', text: 'No bank or support agent should ask for your OTP, PIN, password, or card security code.' },
-    { icon: Link2, title: 'Read the real domain', text: 'Logos and display names are easy to copy. Verify the actual website address before signing in.' },
-    { icon: ReceiptText, title: 'Trust your own account', text: 'A screenshot is not payment. Confirm the balance or transaction inside your own bank app.' },
-    { icon: PhoneCall, title: 'End pressured calls', text: 'If a caller rushes or threatens you, hang up and call the organisation on an official number.' },
-  ]
-  const startCheck = (event: ReactMouseEvent<HTMLAnchorElement>) => { if (onCheck) { event.preventDefault(); onCheck() } }
-  return <section id="learn" className="safety-centre"><div className="section-heading"><div><span className="section-kicker">SAFETY CENTRE</span><h2>Know the pattern before it reaches you</h2><p>Four rules prevent many common social engineering attacks.</p></div><BookOpen size={30} /></div><div className="lesson-grid">{lessons.map((lesson) => <article key={lesson.title}><span><lesson.icon /></span><h3>{lesson.title}</h3><p>{lesson.text}</p><a href="#check" onClick={startCheck}>Run a check <ChevronRight size={15} /></a></article>)}</div>
-    <div className="report-centre"><div><span className="section-kicker">REPORT CENTRE</span><h3>Preserve evidence before you report</h3><p>Download or print the SabiSafe analysis, keep the original message or receipt, then contact your bank or the impersonated organisation through a verified channel. SabiSafe does not submit reports on your behalf yet.</p></div><a href="#check" onClick={startCheck}>Analyse evidence <ExternalLink size={16} /></a></div>
-  </section>
-}
-
-type SafetyConcern = 'general' | 'banking' | 'shopping' | 'calls' | 'jobs'
-
-interface AppPreferences {
-  language: ExplanationLanguage
-  concern: SafetyConcern
-  historyEnabled: boolean
-}
-
-const DEFAULT_PREFERENCES: AppPreferences = { language: 'english', concern: 'general', historyEnabled: false }
-const CONCERNS: Array<{ id: SafetyConcern; label: string; icon: LucideIcon }> = [
-  { id: 'general', label: 'General safety', icon: ShieldCheck },
-  { id: 'banking', label: 'Banking', icon: Banknote },
-  { id: 'shopping', label: 'Online shopping', icon: ReceiptText },
-  { id: 'calls', label: 'Suspicious calls', icon: PhoneCall },
-  { id: 'jobs', label: 'Jobs & investment', icon: Sparkles },
-]
-
-function loadPreferences(): AppPreferences {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem('sabisafe-preferences-v1') || '') as Partial<AppPreferences>
-    return { ...DEFAULT_PREFERENCES, ...saved }
-  } catch {
-    return DEFAULT_PREFERENCES
-  }
-}
-
 function useMobileLayout(): boolean {
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches)
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 700px)')
+    const query = window.matchMedia('(max-width: 767px)')
     const update = (event: MediaQueryListEvent) => setMobile(event.matches)
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
@@ -573,179 +61,863 @@ function useMobileLayout(): boolean {
   return mobile
 }
 
-function OnboardingArtwork({ page }: { page: number }) {
-  if (page === 1) return <div className="onboarding-art evidence-art" aria-hidden="true"><div className="mini-result"><span>Risk evidence</span><strong>92</strong><small>High risk</small></div><div className="evidence-chip one"><AlertTriangle /> Urgency</div><div className="evidence-chip two"><Link2 /> Fake domain</div><div className="evidence-chip three"><LockKeyhole /> OTP request</div></div>
-  if (page === 2) return <div className="onboarding-art preference-art" aria-hidden="true"><div className="preference-phone"><span><Languages /> Your language</span><strong>English or Pidgin</strong><span><LockKeyhole /> Private by default</span></div></div>
-  if (page === 3) return <div className="onboarding-art privacy-art" aria-hidden="true"><div className="privacy-shield"><LockKeyhole /><strong>Your checks stay yours</strong><span>Saved only when you choose</span></div></div>
-  return <div className="onboarding-art orb-art" aria-hidden="true"><div className="glow-orb"><ShieldCheck /></div><span className="orbit-icon message"><MessageSquareText /></span><span className="orbit-icon link"><Link2 /></span><span className="orbit-icon payment"><WalletCards /></span></div>
+function savedCheckToResult(item: SavedCheck): PresentedResult {
+  if (item.analysis) {
+    return { analysis: item.analysis, mode: item.mode, sourceName: 'Saved check' }
+  }
+  const analysis = item.mode === 'payment' ? analysePayment(item.preview) : analyseText(item.preview)
+  return { analysis, mode: item.mode, sourceName: 'Re-analysed from history' }
 }
 
-function MobileOnboarding({ initialPage, initialPreferences, onComplete }: { initialPage: number; initialPreferences: AppPreferences; onComplete: (preferences: AppPreferences) => void }) {
-  const [page, setPage] = useState(initialPage)
-  const [preferences, setPreferences] = useState(initialPreferences)
-  const copy = [
-    { eyebrow: 'Welcome to SabiSafe', title: <>Check before you <em>trust</em></>, text: 'One calm place to inspect suspicious messages, screenshots, links, calls, and payment proof.' },
-    { eyebrow: 'Evidence you can understand', title: <>See <em>why</em> it looks risky</>, text: 'SabiSafe highlights the tactic, shows what affected the score, and recommends a safer next step.' },
-    { eyebrow: 'Make it yours', title: <>Choose your <em>guidance</em></>, text: 'Tell SabiSafe how to explain results and what kind of protection matters most to you.' },
-    { eyebrow: 'Your privacy', title: <>You decide what <em>stays</em></>, text: 'Recent checks can stay on this device for easy reference. Nothing is saved unless you turn it on.' },
-  ]
-  const current = copy[page] ?? copy[0]!
-
-  return <main className="onboarding-shell">
-    <div className="onboarding-top"><div className="brand"><BrandMark /><span>SabiSafe</span></div>{page < 2 && <button onClick={() => onComplete(preferences)}>Skip</button>}</div>
-    <div className="onboarding-content" aria-live="polite">
-      <OnboardingArtwork page={page} />
-      <div className="onboarding-copy"><span>{current.eyebrow}</span><h1>{current.title}</h1><p>{current.text}</p></div>
-      {page === 2 && <div className="preference-form">
-        <fieldset><legend>Explanation language</legend><div className="choice-row"><button className={preferences.language === 'english' ? 'selected' : ''} onClick={() => setPreferences({ ...preferences, language: 'english' })}>English</button><button className={preferences.language === 'pidgin' ? 'selected' : ''} onClick={() => setPreferences({ ...preferences, language: 'pidgin' })}>Pidgin</button></div></fieldset>
-        <fieldset><legend>What do you want help with?</legend><div className="concern-grid">{CONCERNS.map((concern) => <button key={concern.id} className={preferences.concern === concern.id ? 'selected' : ''} onClick={() => setPreferences({ ...preferences, concern: concern.id })}><concern.icon />{concern.label}</button>)}</div></fieldset>
-      </div>}
-      {page === 3 && <div className="preference-form privacy-step">
-        <span className="privacy-label">RECENT CHECKS</span>
-        <button className={preferences.historyEnabled ? 'privacy-choice selected' : 'privacy-choice'} onClick={() => setPreferences({ ...preferences, historyEnabled: !preferences.historyEnabled })}><span><History /> Save recent checks on this device</span><i>{preferences.historyEnabled ? 'On' : 'Off'}</i></button>
-        <p className="privacy-note"><LockKeyhole /> Your checks remain in this browser. You can disable history or clear it at any time.</p>
-      </div>}
-    </div>
-    <div className="onboarding-footer"><div className="progress-dots" aria-label={`Step ${page + 1} of 4`}>{[0, 1, 2, 3].map((step) => <span key={step} className={step === page ? 'active' : ''} />)}</div><div className="onboarding-actions">{page > 0 && <button className="onboarding-back" aria-label="Previous step" onClick={() => setPage((value) => value - 1)}><ArrowLeft /></button>}<button className="onboarding-next border border-white/30 bg-gradient-to-br from-brand-500/95 to-brand-700/90 shadow-glass backdrop-blur-xl hover:from-brand-600 hover:to-brand-700" onClick={() => page === 3 ? onComplete(preferences) : setPage((value) => value + 1)}>{page === 3 ? 'Get started' : 'Continue'} <ArrowRight /></button></div></div>
-  </main>
+const GUARD_SURFACES: Record<GuardKind, string> = {
+  message: 'bg-[#EDF6F3]',
+  screenshot: 'bg-[#F4F2EC]',
+  link: 'bg-[#ECF4F7]',
+  call: 'bg-[#F7F1EB]',
+  payment: 'bg-[#EBF5EE]',
 }
 
-type MobileView = 'home' | 'check' | 'history' | 'learn'
+const QUICK_PRESETS = [
+  {
+    label: 'GTBank BVN SMS',
+    mode: 'message' as const,
+    text: 'Dear customer, your bank account will be suspended today. Click this link immediately to update your BVN: https://gtbank-secure-update.xyz',
+  },
+  {
+    label: 'WhatsApp 6-digit code',
+    mode: 'message' as const,
+    text: 'Bro I sent you a 6-digit code by mistake, forward the code sharp sharp before e expire!',
+  },
+  {
+    label: 'Fake ₦45k receipt',
+    mode: 'payment' as const,
+    text: 'Proof of payment: NGN 45,000. Status: processing. Please release the goods immediately before the credit alert reflects.',
+  },
+]
 
-function MobileNavigation({ view, onChange }: { view: MobileView; onChange: (view: MobileView) => void }) {
-  const items: Array<{ id: MobileView; label: string; icon: LucideIcon }> = [
-    { id: 'home', label: 'Home', icon: Home }, { id: 'check', label: 'Check', icon: Search },
-    { id: 'history', label: 'History', icon: History }, { id: 'learn', label: 'Learn', icon: BookOpen },
-  ]
-  return <nav className="mobile-nav" aria-label="App navigation">{items.map((item) => <button key={item.id} className={view === item.id ? 'active' : ''} onClick={() => onChange(item.id)}><item.icon /><span>{item.label}</span></button>)}</nav>
-}
+function DesktopLanding({
+  onStart,
+  onQuickCheck,
+}: {
+  onStart: (guard?: GuardKind) => void
+  onQuickCheck: (text: string, mode?: 'message' | 'payment') => void
+}) {
+  const [quickInput, setQuickInput] = useState('')
 
-type SyncState = 'idle' | 'syncing' | 'synced' | 'error'
-
-function AccountSheet({ account, syncState, historyCount, onClose, onEditPreferences }: { account: AccountState; syncState: SyncState; historyCount: number; onClose: () => void; onEditPreferences: () => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [message, setMessage] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const submit = async () => {
-    setMessage('')
-    if (!email.trim() || password.length < 8 || (mode === 'signup' && !name.trim())) {
-      setMessage(mode === 'signup' ? 'Enter your name, email, and a password of at least 8 characters.' : 'Enter your email and password.')
+  const handleQuickSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!quickInput.trim()) {
+      onStart('message')
       return
     }
-    setSubmitting(true)
-    const result = mode === 'login'
-      ? await account.signIn(email.trim(), password)
-      : await account.signUp(name.trim(), email.trim(), password)
-    setMessage(result ?? '')
-    setSubmitting(false)
-    if (!result) setPassword('')
+    onQuickCheck(quickInput.trim())
   }
 
-  const displayName = String(account.user?.user_metadata.display_name || account.user?.email?.split('@')[0] || 'SabiSafe user')
+  return (
+    <main className="bg-[#F6F5F1]">
+      {/* Editorial Hero with Live Quick-Scan Console */}
+      <section className="mx-auto max-w-[1240px] px-5 pb-16 pt-12 sm:px-8 lg:pb-20 lg:pt-16">
+        <div className="grid items-start gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-7 lg:pt-3">
+            <span className="inline-flex items-center gap-2 rounded-[8px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#0F766E]">
+              <ShieldCheck size={13} /> Built for Nigerian scam patterns
+            </span>
+            <h1 className="mt-5 max-w-[600px] text-[42px] font-semibold leading-[1.06] tracking-[-0.03em] text-[#0D261F] sm:text-[54px]">
+              Check am before you click, pay, or reply.
+            </h1>
+            <p className="mt-5 max-w-[540px] text-[17px] leading-[1.65] text-[#475953]">
+              Verify suspicious SMS, WhatsApp messages, screenshots, links, call recordings, and fake credit alerts. SabiSafe shows the exact evidence and safest next step in English or Pidgin.
+            </p>
 
-  return <div className="account-overlay" role="presentation" onClick={onClose}>
-    <section className="account-sheet" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(event) => event.stopPropagation()}>
-      <div className="sheet-handle" />
-      <div className="account-heading"><div><span className="section-kicker">YOUR SABISAFE ACCOUNT</span><h2 id="account-title">{account.user ? `Hi, ${displayName}` : 'Keep your safety history'}</h2><p>{account.user ? 'Your completed checks can follow you across devices.' : 'Sign in to securely sync checks. Guest mode remains private to this device.'}</p></div><button aria-label="Close account" onClick={onClose}><X /></button></div>
-      {account.user ? <>
-        <div className="profile-card"><span className="profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><div><strong>{displayName}</strong><small>{account.user.email}</small></div><span className={`sync-badge ${syncState}`}><Cloud size={14} />{syncState === 'syncing' ? 'Syncing' : syncState === 'error' ? 'Sync issue' : 'Synced'}</span></div>
-        <div className="account-stat"><History /><span><strong>{historyCount} saved checks</strong><small>Protected by your account</small></span></div>
-        <button className="account-row" onClick={() => { onClose(); onEditPreferences() }}><Settings2 /><span><strong>Preferences</strong><small>Language, safety focus, and privacy</small></span><ChevronRight /></button>
-        <button className="signout-button" onClick={() => void account.signOut()}><LogOut /> Sign out</button>
-      </> : !account.configured ? <div className="account-unavailable"><CloudOff /><h3>Account connection needed</h3><p>The account interface is ready. Add your Supabase URL and public anon key to enable secure sign up, login, and cross-device history.</p><code>Copy .env.example to .env</code></div> : <>
-        <div className="auth-tabs"><button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setMessage('') }}>Log in</button><button className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setMessage('') }}>Create account</button></div>
-        <div className="auth-form">
-          {mode === 'signup' && <label><span>Name</span><div><UserRound /><input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="Your name" /></div></label>}
-          <label><span>Email</span><div><Mail /><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" /></div></label>
-          <label><span>Password</span><div><LockKeyhole /><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters" /></div></label>
-          {message && <p className="auth-message">{message}</p>}
-          <button className="auth-submit" disabled={submitting || account.loading} onClick={() => void submit()}>{submitting ? <LoaderCircle className="spin" /> : mode === 'login' ? <LogIn /> : <UserRound />}{mode === 'login' ? 'Log in securely' : 'Create my account'}</button>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onStart('message')}
+                className="inline-flex h-[50px] items-center gap-2 rounded-[12px] bg-[#0F766E] px-6 text-[15px] font-medium text-white transition hover:bg-[#0B5E58]"
+              >
+                Open your safety dashboard <ArrowRight size={17} />
+              </button>
+              <a
+                href="#learn"
+                className="inline-flex h-[50px] items-center gap-2 rounded-[12px] border border-[#D8DCD5] bg-white px-5 text-[15px] font-medium text-[#0D261F] no-underline transition hover:border-[#0F766E]"
+              >
+                Explore scam guides
+              </a>
+            </div>
 
-          <div className="auth-divider"><span>or</span></div>
-          <button className="auth-google" onClick={() => void account.signInWithGoogle()}><svg viewBox="0 0 24 24" width="18" height="18"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>Continue with Google</button>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#E4E6E1] pt-5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#475953]">
+              <span className="inline-flex items-center gap-1.5"><LockKeyhole size={13} className="text-[#0F766E]" /> Local-first processing</span>
+              <span>No account required</span>
+              <span>English &amp; Pidgin</span>
+            </div>
+          </div>
 
-          <small className="auth-privacy"><LockKeyhole /> Authentication is secured by Supabase.</small>
+          {/* Right Live Interactive Quick-Scan Console (original to SabiSafe) */}
+          <div className="lg:col-span-5">
+            <div className="rounded-[20px] border border-[#E4E6E1] bg-white p-6">
+              <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-4">
+                <div>
+                  <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Instant check</span>
+                  <h2 className="mt-0.5 text-[18px] font-semibold text-[#0D261F]">Paste anything suspicious</h2>
+                </div>
+                <span className="rounded-[8px] bg-[#F6F5F1] px-2.5 py-1 font-mono text-[11px] text-[#475953]">Offline ready</span>
+              </div>
+
+              <form onSubmit={handleQuickSubmit} className="mt-4 space-y-3.5">
+                <textarea
+                  value={quickInput}
+                  onChange={(event) => setQuickInput(event.target.value)}
+                  rows={4}
+                  placeholder="Paste an SMS, WhatsApp text, payment alert, or suspicious URL…"
+                  aria-label="Quick paste suspicious message or link"
+                  className="w-full resize-none rounded-[12px] border border-[#E4E6E1] bg-[#FAF9F6] p-3.5 text-[14px] leading-relaxed text-[#0D261F] outline-none transition placeholder:text-[#768781] focus:border-[#0F766E] focus:bg-white focus:ring-4 focus:ring-[#E6F4F1]"
+                />
+
+                <div>
+                  <span className="mb-2 block text-[11px] font-medium text-[#768781]">Or try a real Nigerian scam sample:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => onQuickCheck(preset.text, preset.mode)}
+                        className="inline-flex items-center gap-1 rounded-[8px] border border-[#E4E6E1] bg-[#F6F5F1] px-2.5 py-1 text-[12px] font-medium text-[#0D261F] transition hover:border-[#0F766E] hover:bg-[#E6F4F1] hover:text-[#0F766E]"
+                      >
+                        <Sparkles size={11} className="text-[#0F766E]" /> {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0D261F] text-[14px] font-medium text-white transition hover:bg-[#173D32]"
+                >
+                  {quickInput.trim() ? 'Run evidence analysis' : 'Launch full 5-guard workspace'}
+                  <ArrowUpRight size={16} />
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
-      </>}
-    </section>
-  </div>
+      </section>
+
+      {/* Five Guards Directory — Numbered Editorial Cards */}
+      <section className="border-y border-[#E4E6E1] bg-white py-16" aria-label="Available protection tools">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0F766E]">Five protection tools</span>
+              <h2 className="mt-1.5 text-[30px] font-semibold tracking-[-0.02em] text-[#0D261F] sm:text-[36px]">
+                One workspace for every scam channel
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onStart('message')}
+              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#0F766E] hover:underline"
+            >
+              Open all 5 guards <ArrowUpRight size={16} />
+            </button>
+          </div>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            {GUARDS.map((guard, index) => (
+              <button
+                key={guard.id}
+                type="button"
+                onClick={() => onStart(guard.id)}
+                className={`group flex min-h-[210px] flex-col justify-between rounded-[18px] border border-[#E4E6E1] p-6 text-left transition hover:border-[#0F766E] ${GUARD_SURFACES[guard.id]} ${
+                  index < 3 ? 'lg:col-span-2' : 'lg:col-span-3'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-[12px] border border-[#E4E6E1] bg-white text-[#0F766E]">
+                    <guard.icon size={20} strokeWidth={1.8} />
+                  </span>
+                  <span className="font-mono text-[11px] font-medium text-[#768781]">0{index + 1}</span>
+                </div>
+                <div className="mt-5">
+                  <h3 className="text-[18px] font-semibold text-[#0D261F]">{guard.label}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#475953]">{guard.hint}</p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0F766E]">
+                  Open {guard.shortLabel} <ArrowUpRight size={14} className="transition group-hover:translate-x-0.5" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <LearnSection onOpenTool={(tool) => onStart(tool as GuardKind)} onCheck={() => onStart('message')} />
+    </main>
+  )
 }
 
-function MobileDashboard({ account, syncState, preferences, historyEnabled, setHistoryEnabled, history, setHistory, presented, onResult, onClearResult, onClearHistory, onEditPreferences, installPrompt, onInstall }: { account: AccountState; syncState: SyncState; preferences: AppPreferences; historyEnabled: boolean; setHistoryEnabled: Dispatch<SetStateAction<boolean>>; history: SavedCheck[]; setHistory: Dispatch<SetStateAction<SavedCheck[]>>; presented: PresentedResult | null; onResult: (result: PresentedResult) => void; onClearResult: () => void; onClearHistory: () => void; onEditPreferences: () => void; installPrompt: BeforeInstallPromptEvent | null; onInstall: () => Promise<void> }) {
-  const [view, setView] = useState<MobileView>('home')
-  const [activeGuard, setActiveGuard] = useState<GuardKind | null>(null)
+type DesktopSection = 'guard' | 'history' | 'learn'
+
+function DesktopDashboard({
+  account,
+  preferences,
+  onUpdatePreferences,
+  initialGuard,
+  initialText,
+  presented,
+  onSelectGuard,
+  onResult,
+  onClearResult,
+  historyEnabled,
+  onToggleHistory,
+  history,
+  accountBacked,
+  onOpenHistoryItem,
+  onDeleteHistoryItem,
+  onClearHistory,
+  onOpenAccount,
+  onGoHome,
+}: {
+  account: AccountState
+  preferences: AppPreferences
+  onUpdatePreferences: (next: AppPreferences) => void
+  initialGuard: GuardKind
+  initialText: string
+  presented: PresentedResult | null
+  onSelectGuard: (guard: GuardKind) => void
+  onResult: (result: PresentedResult) => void
+  onClearResult: () => void
+  historyEnabled: boolean
+  onToggleHistory: () => void
+  history: SavedCheck[]
+  accountBacked: boolean
+  onOpenHistoryItem: (item: SavedCheck) => void
+  onDeleteHistoryItem: (id: string) => void
+  onClearHistory: () => void
+  onOpenAccount: (view?: 'account' | 'preferences') => void
+  onGoHome: () => void
+}) {
+  const [section, setSection] = useState<DesktopSection>('guard')
+  const displayName = account.user?.name || account.user?.email?.split('@')[0] || ''
+  const initials = (displayName || 'SS').slice(0, 2).toUpperCase()
+  const currentGuardMeta = GUARDS.find((g) => g.id === initialGuard) ?? GUARDS[0]!
+
+  const switchGuard = (guard: GuardKind) => {
+    setSection('guard')
+    onSelectGuard(guard)
+  }
+
+  const openSaved = (item: SavedCheck) => {
+    setSection('guard')
+    onOpenHistoryItem(item)
+  }
+
+  return (
+    <div className="flex min-h-screen bg-[#F6F5F1]">
+      {/* Warm Light-Stone Left Rail (distinct from ProxyMedicine's dark-navy sidebar) */}
+      <aside className="sticky top-0 flex h-screen w-[256px] shrink-0 flex-col justify-between border-r border-[#E4E6E1] bg-[#EFECE4]/70 px-4 py-5">
+        <div className="space-y-6 overflow-y-auto">
+          <div className="flex items-center justify-between px-1">
+            <button type="button" onClick={onGoHome} className="text-left">
+              <BrandMark />
+            </button>
+          </div>
+
+          <nav className="space-y-5" aria-label="Workspace navigation">
+            <div>
+              <span className="mb-2 block px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#768781]">
+                Protection Guards
+              </span>
+              <div className="space-y-1">
+                {GUARDS.map((guard) => {
+                  const active = section === 'guard' && initialGuard === guard.id
+                  return (
+                    <button
+                      key={guard.id}
+                      type="button"
+                      onClick={() => switchGuard(guard.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-left text-[13.5px] transition ${
+                        active
+                          ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
+                          : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                      }`}
+                    >
+                      <guard.icon size={16} className={active ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                      <span className="flex-1">{guard.label}</span>
+                      {active && <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#768781]">
+                Workspace
+              </span>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setSection('history')}
+                  className={`flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-[13.5px] transition ${
+                    section === 'history'
+                      ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
+                      : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <History size={16} className={section === 'history' ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                    <span>Recent Checks</span>
+                  </span>
+                  <span className="rounded-[6px] bg-[#E6F4F1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0F766E]">
+                    {history.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSection('learn')}
+                  className={`flex w-full items-center justify-between rounded-[11px] px-3 py-2.5 text-[13.5px] transition ${
+                    section === 'learn'
+                      ? 'border border-[#E4E6E1] bg-white font-semibold text-[#0D261F] shadow-sm'
+                      : 'font-medium text-[#475953] hover:bg-white/60 hover:text-[#0D261F]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BookOpen size={16} className={section === 'learn' ? 'text-[#0F766E]' : 'text-[#768781]'} />
+                    <span>Safety Centre</span>
+                  </span>
+                  <span className="font-mono text-[11px] text-[#768781]">8</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenAccount('preferences')}
+                  className="flex w-full items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-[13.5px] font-medium text-[#475953] transition hover:bg-white/60 hover:text-[#0D261F]"
+                >
+                  <Settings2 size={16} className="text-[#768781]" />
+                  <span>Preferences</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div className="space-y-2 border-t border-[#E4E6E1] pt-4">
+          <button
+            type="button"
+            onClick={() => onOpenAccount('account')}
+            className="flex w-full items-center gap-2.5 rounded-[12px] border border-[#E4E6E1] bg-white p-2.5 text-left transition hover:border-[#0F766E]/40"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#0D261F] font-mono text-[11px] font-semibold text-[#7EE2CE]">
+              {initials}
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block truncate text-[13px] font-semibold text-[#0D261F]">
+                {displayName || 'Guest mode'}
+              </strong>
+              <small className="block truncate text-[11px] text-[#768781]">
+                {account.user ? account.user.email : 'Local-first privacy'}
+              </small>
+            </span>
+            <ChevronRight size={14} className="shrink-0 text-[#768781]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-[12.5px] font-medium text-[#475953] transition hover:bg-white/60 hover:text-[#0D261F]"
+          >
+            <Home size={14} /> Back to Home
+          </button>
+        </div>
+      </aside>
+
+      {/* Focused Main Workspace */}
+      <main className="min-w-0 flex-1">
+        {/* Clean Workspace Top Bar */}
+        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-4 border-b border-[#E4E6E1] bg-[#F6F5F1]/90 px-6 backdrop-blur-md lg:px-10">
+          <div>
+            <h1 className="text-[18px] font-semibold text-[#0D261F]">
+              {section === 'guard'
+                ? currentGuardMeta.label
+                : section === 'history'
+                  ? 'Recent Safety Checks'
+                  : 'Safety Centre'}
+            </h1>
+            <p className="text-[12px] text-[#768781]">
+              {section === 'guard'
+                ? currentGuardMeta.hint
+                : section === 'history'
+                  ? 'Review or clear your completed evidence reports'
+                  : 'Guides on the scams most likely to target you in Nigeria'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex rounded-[10px] border border-[#E4E6E1] bg-white p-0.5 text-[12px]">
+              <button
+                type="button"
+                onClick={() => onUpdatePreferences({ ...preferences, language: 'english' })}
+                className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
+                  preferences.language === 'english' ? 'bg-[#0D261F] text-white' : 'text-[#475953] hover:text-[#0D261F]'
+                }`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdatePreferences({ ...preferences, language: 'pidgin' })}
+                className={`rounded-[8px] px-3 py-1.5 font-medium transition ${
+                  preferences.language === 'pidgin' ? 'bg-[#0D261F] text-white' : 'text-[#475953] hover:text-[#0D261F]'
+                }`}
+              >
+                Pidgin
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => { setSection('guard'); onClearResult() }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[#0F766E] px-4 text-[13px] font-medium text-white transition hover:bg-[#0B5E58]"
+            >
+              <Plus size={15} /> New Check
+            </button>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-[960px] px-6 py-8 lg:px-10">
+          {section === 'guard' && (
+            !presented ? (
+              <GuardWorkspace key={`${initialGuard}-${initialText}`} initialMode={initialGuard} initialText={initialText} onResult={onResult} />
+            ) : (
+              <div className="space-y-4">
+                <button
+                  type="button"
+                  onClick={onClearResult}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4E6E1] bg-white px-3.5 py-2 text-[13px] font-medium text-[#0D261F] hover:border-[#0F766E]"
+                >
+                  <ArrowLeft size={15} className="text-[#0F766E]" /> Back to input
+                </button>
+                <ResultView
+                  key={presented.analysis.analysedAt}
+                  presented={presented}
+                  defaultLanguage={preferences.language}
+                  onReset={onClearResult}
+                />
+              </div>
+            )
+          )}
+
+          {section === 'history' && (
+            <HistorySection
+              enabled={historyEnabled}
+              onToggleEnabled={onToggleHistory}
+              history={history}
+              accountBacked={accountBacked}
+              onOpenItem={openSaved}
+              onDeleteItem={onDeleteHistoryItem}
+              onClear={onClearHistory}
+            />
+          )}
+
+          {section === 'learn' && (
+            <LearnSection
+              compact
+              onOpenTool={(tool) => switchGuard(tool as GuardKind)}
+              onCheck={() => switchGuard('message')}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function MobileDashboard({
+  account,
+  syncState,
+  preferences,
+  onUpdatePreferences,
+  historyEnabled,
+  onToggleHistory,
+  history,
+  presented,
+  view,
+  setView,
+  activeGuard,
+  setActiveGuard,
+  onResult,
+  onClearResult,
+  onOpenHistoryItem,
+  onDeleteHistoryItem,
+  onClearHistory,
+  onQuickCheck,
+  installPrompt,
+  onInstall,
+}: {
+  account: AccountState
+  syncState: SyncState
+  preferences: AppPreferences
+  onUpdatePreferences: (next: AppPreferences) => void
+  historyEnabled: boolean
+  onToggleHistory: () => void
+  history: SavedCheck[]
+  presented: PresentedResult | null
+  view: MobileView
+  setView: (next: MobileView) => void
+  activeGuard: GuardKind | null
+  setActiveGuard: (guard: GuardKind | null) => void
+  onResult: (result: PresentedResult) => void
+  onClearResult: () => void
+  onOpenHistoryItem: (item: SavedCheck) => void
+  onDeleteHistoryItem: (id: string) => void
+  onClearHistory: () => void
+  onQuickCheck: (text: string, mode?: 'message' | 'payment') => void
+  installPrompt: BeforeInstallPromptEvent | null
+  onInstall: () => Promise<void>
+}) {
   const [accountOpen, setAccountOpen] = useState(false)
-  const concern = CONCERNS.find((item) => item.id === preferences.concern)?.label ?? 'General safety'
+  const [accountView, setAccountView] = useState<'account' | 'preferences'>('account')
+  const [quickInput, setQuickInput] = useState('')
+  const displayName = account.user?.name || account.user?.email?.split('@')[0] || ''
+  const initials = (displayName || 'SS').slice(0, 2).toUpperCase()
 
   const openGuard = (guard: GuardKind) => {
     onClearResult()
     setActiveGuard(guard)
     setView('check')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
+
   const changeView = (next: MobileView) => {
     setView(next)
     if (next !== 'check') setActiveGuard(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
-  return <div className="mobile-app" id="top">
-    <header className="mobile-app-header"><div className="brand"><BrandMark /><span>SabiSafe</span></div><button className={account.user ? 'profile-button signed-in' : 'profile-button'} aria-label={account.user ? 'Open profile' : 'Sign up or log in'} onClick={() => setAccountOpen(true)}>{account.user ? String(account.user.user_metadata.display_name || account.user.email || 'S').slice(0, 1).toUpperCase() : <UserRound />}</button></header>
-    <main className="mobile-app-main">
-      {view === 'home' && <>
-        <section className="mobile-welcome"><div><span>Your safety space</span><h1>Good to see you.</h1><p>{concern} · {preferences.language === 'pidgin' ? 'Pidgin' : 'English'} guidance</p></div><div className="small-orb"><ShieldCheck /></div></section>
-        <button className="mobile-primary-card border border-white/30 bg-gradient-to-br from-brand-500/95 to-brand-700/90 shadow-glass backdrop-blur-xl" onClick={() => openGuard('message')}><span className="card-orb"><Sparkles /></span><span><small>START A NEW CHECK</small><strong>Something feels off?</strong><p>Let’s inspect it together before you act.</p></span><ArrowRight /></button>
-        {installPrompt && <button className="mobile-install-card" onClick={() => void onInstall()}><Smartphone /><span><strong>Install SabiSafe</strong><small>Keep your safety tools one tap away</small></span><ChevronRight /></button>}
-        <section className="mobile-guard-section"><div className="mobile-section-title"><div><span>QUICK CHECK</span><h2>What do you want to inspect?</h2></div><small>5 tools</small></div><div className="mobile-guard-grid">{GUARDS.map((guard, index) => <button key={guard.id} className={`guard-${index + 1}`} onClick={() => openGuard(guard.id)}><span><guard.icon /></span><strong>{guard.shortLabel}</strong><small>{guard.id === 'payment' ? 'Verify proof' : guard.id === 'call' ? 'Hear the tactic' : 'Check evidence'}</small></button>)}</div></section>
-        <section className="mobile-recent"><div className="mobile-section-title"><div><span>{account.user ? 'YOUR ACCOUNT' : 'ON THIS DEVICE'}</span><h2>Recent checks</h2></div><button onClick={() => changeView('history')}>View all</button></div>{historyEnabled && history[0] ? <article><span className={`history-score ${history[0].level.toLowerCase().replace(' ', '-')}`}>{history[0].score}</span><div><small>{history[0].mode}</small><strong>{history[0].scamType}</strong><p>{history[0].preview}</p></div></article> : <div className="mobile-empty"><History /><span><strong>{historyEnabled ? 'Your next check will appear here' : 'History is off'}</strong><small>{historyEnabled ? account.user ? 'Synced securely to your account.' : 'Saved only on this device.' : 'Turn it on from your preferences.'}</small></span></div>}</section>
-        <aside className="daily-tip"><span><BookOpen /></span><div><small>SAFETY NOTE</small><strong>A screenshot is not a payment.</strong><p>Confirm the balance inside your own bank app.</p></div></aside>
-      </>}
-      {view === 'check' && !activeGuard && <GuardList onSelect={openGuard} />}
-      {view === 'check' && activeGuard && <div className="mobile-tool-view">
-        {!presented ? <>
-          <button className="mobile-back" onClick={() => { setActiveGuard(null); onClearResult() }}><ArrowLeft /> Back to tools</button>
-          <GuardWorkspace key={activeGuard} initialMode={activeGuard} mobile onResult={onResult} />
-        </> : <>
-          <button className="mobile-back" onClick={onClearResult}><ArrowLeft /> Back to input</button>
-          <ResultView presented={presented} defaultLanguage={preferences.language} onReset={() => { onClearResult(); setActiveGuard(null) }} />
-        </>}
-      </div>}
-      {view === 'history' && <HistorySection enabled={historyEnabled} setEnabled={setHistoryEnabled} history={history} setHistory={setHistory} accountBacked={Boolean(account.user)} onClear={onClearHistory} />}
-      {view === 'learn' && <LearnSection onOpenTool={(tool) => openGuard(tool as Parameters<typeof openGuard>[0])} onCheck={() => openGuard('message')} />}
-    </main>
-    <MobileNavigation view={view} onChange={changeView} />
-    {accountOpen && <AccountSheet account={account} syncState={syncState} historyCount={history.length} onClose={() => setAccountOpen(false)} onEditPreferences={onEditPreferences} />}
-  </div>
-}
+  const inPushedScreen = view === 'check' && Boolean(activeGuard)
+  const activeGuardMeta = GUARDS.find((item) => item.id === activeGuard)
+  const mobileShortNames: Record<GuardKind, string> = {
+    message: 'Message',
+    screenshot: 'Photo',
+    link: 'Link',
+    call: 'Call',
+    payment: 'Payment',
+  }
 
-function DesktopLanding({ onStart }: { onStart: (guard?: GuardKind) => void }) {
-  return <main>
-    <section className="hero"><div className="hero-copy"><span className="eyebrow"><ShieldCheck size={14} /> Built for Nigerian scam patterns</span><h1>One place to check the whole scam story</h1><p>Analyse the message, screenshot, link, call, or payment proof. SabiSafe shows the evidence, explains the tactic, and helps you choose a safer next action.</p><div className="hero-points"><span><Check /> No account required</span><span><Check /> English and Pidgin</span><span><Check /> Local-first processing</span></div><button className="hero-cta border border-white/30 bg-gradient-to-br from-brand-500/95 to-brand-700/90 shadow-glass backdrop-blur-xl hover:from-brand-600 hover:to-brand-700" onClick={() => onStart()}>Open your safety dashboard <ArrowRight size={18} /></button></div><div className="hero-visual"><div className="hero-orb"><ShieldCheck /></div><div className="signal-card main"><span><AlertTriangle /></span><small>Pattern detected</small><strong>Urgency plus OTP request</strong><p>Two tactics reinforce each other</p></div><div className="signal-card floating top"><Link2 /><span><strong>Domain mismatch</strong><small>Not the claimed bank</small></span></div><div className="signal-card floating bottom"><Languages /><span><strong>Explain am simply</strong><small>English or Pidgin</small></span></div></div></section>
-    <section className="tool-strip" aria-label="Available protection tools">{GUARDS.map((guard) => <button key={guard.id} onClick={() => onStart(guard.id)}><guard.icon /><span><strong>{guard.shortLabel}</strong><small>{guard.id === 'call' ? 'Local AI transcript' : guard.id === 'payment' ? 'Receipt checks' : 'Evidence checks'}</small></span></button>)}</section>
-    <LearnSection onOpenTool={(tool) => onStart(tool as Parameters<typeof onStart>[0])} onCheck={() => onStart()} />
-  </main>
-}
+  return (
+    <div className="min-h-[100dvh] bg-[#F6F5F1] pb-[calc(84px+env(safe-area-inset-bottom))]" id="top">
+      {/* Native App Top Bar — switches between Root Bar and Push-Screen Navigation Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E4E6E1]/80 bg-[#F6F5F1]/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <div className="mx-auto flex h-[56px] max-w-[560px] items-center justify-between px-4">
+          {inPushedScreen ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (presented) onClearResult()
+                  else { setActiveGuard(null); onClearResult() }
+                }}
+                className="-ml-1.5 inline-flex items-center gap-1 rounded-[10px] px-2 py-1.5 text-[14px] font-medium text-[#0F766E] active:bg-[#E6F4F1]"
+              >
+                <ArrowLeft size={18} />
+                <span>{presented ? 'Input' : 'Guards'}</span>
+              </button>
+              <strong className="truncate text-[15.5px] font-semibold text-[#0D261F]">
+                {presented ? 'Evidence Report' : activeGuardMeta?.label ?? 'Guard'}
+              </strong>
+              <button
+                type="button"
+                onClick={() => { onClearResult(); setActiveGuard(null) }}
+                className="min-w-[56px] text-right text-[13px] font-medium text-[#475953]"
+              >
+                {presented ? 'Done' : ''}
+              </button>
+            </>
+          ) : (
+            <>
+              {view === 'home' ? (
+                <BrandMark />
+              ) : (
+                <strong className="text-[19px] font-semibold tracking-[-0.02em] text-[#0D261F]">
+                  {view === 'check' ? 'Guards' : view === 'history' ? 'History' : 'Guides'}
+                </strong>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdatePreferences({ ...preferences, language: preferences.language === 'english' ? 'pidgin' : 'english' })}
+                  className="inline-flex h-8 items-center gap-1 rounded-[9px] border border-[#CBE3DD] bg-[#E6F4F1] px-2.5 font-mono text-[10.5px] font-semibold text-[#0F766E] active:scale-95"
+                  aria-label="Toggle English or Pidgin"
+                >
+                  <Languages size={12} />
+                  {preferences.language === 'pidgin' ? 'PIDGIN' : 'ENG'}
+                </button>
+                <button
+                  type="button"
+                  aria-label={account.user ? 'Open profile' : 'Sign in or preferences'}
+                  onClick={() => { setAccountView('account'); setAccountOpen(true) }}
+                  className="grid h-8 w-8 place-items-center rounded-full bg-[#0D261F] font-mono text-[11px] font-semibold text-[#5EEAD4] active:scale-95"
+                >
+                  {account.user ? initials : <UserRound size={15} />}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </header>
 
-function DesktopDashboard({ initialGuard, presented, onResult, onClearResult, historyEnabled, setHistoryEnabled, history, setHistory, accountBacked, onClearHistory }: { initialGuard: GuardKind; presented: PresentedResult | null; onResult: (result: PresentedResult) => void; onClearResult: () => void; historyEnabled: boolean; setHistoryEnabled: Dispatch<SetStateAction<boolean>>; history: SavedCheck[]; setHistory: Dispatch<SetStateAction<SavedCheck[]>>; accountBacked: boolean; onClearHistory: () => void }) {
-  return <main className="desktop-dashboard">
-    <section className="dashboard-welcome"><div><span className="section-kicker">YOUR SAFETY DASHBOARD</span><h1>Check it before you trust it.</h1><p>Choose a guard, review the evidence, and take a safer next step.</p></div><div className="dashboard-orb"><ShieldCheck /></div></section>
+      <main className="mx-auto max-w-[560px] px-4 pt-4">
+        {view === 'home' && (
+          <div className="space-y-5">
+            {/* Native Fintech-Style Deep-Pine Quick-Scan Hero Card */}
+            <section className="rounded-[22px] bg-[#0D261F] p-5 text-white">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#5EEAD4]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#5EEAD4]" />
+                  {displayName ? `Hi, ${displayName}` : '5 Guards Ready'}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-[#B9D1CA]">
+                  <LockKeyhole size={10} /> Local-first
+                </span>
+              </div>
 
-    {!presented ? (
-      <GuardWorkspace key={initialGuard} initialMode={initialGuard} onResult={onResult} />
-    ) : (
-      <div className="desktop-result-screen">
-        <button className="desktop-back" onClick={onClearResult}><ArrowLeft size={16} /> Back to input</button>
-        <ResultView presented={presented} onReset={onClearResult} />
-      </div>
-    )}
+              <h1 className="mt-3 text-[23px] font-semibold leading-[1.18] tracking-[-0.02em] text-white">
+                Something feel off?
+              </h1>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#B9D1CA]">
+                Paste a message, link, or alert for instant evidence.
+              </p>
 
-    <HistorySection enabled={historyEnabled} setEnabled={setHistoryEnabled} history={history} setHistory={setHistory} accountBacked={accountBacked} onClear={onClearHistory} />
-    <LearnSection onOpenTool={() => {}} onCheck={() => {}} />
-  </main>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (quickInput.trim()) onQuickCheck(quickInput.trim())
+                  else openGuard('message')
+                }}
+                className="mt-4 flex items-center gap-2 rounded-[14px] border border-white/15 bg-white/10 p-1.5 pl-3.5 focus-within:border-[#5EEAD4]/60"
+              >
+                <input
+                  value={quickInput}
+                  onChange={(event) => setQuickInput(event.target.value)}
+                  placeholder="Paste SMS, WhatsApp, or URL…"
+                  aria-label="Quick paste a suspicious message or link"
+                  className="w-full min-w-0 border-0 bg-transparent text-[14px] text-white outline-none placeholder:text-[#8FB0A6]"
+                />
+                <button
+                  type="submit"
+                  aria-label="Run quick check"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#5EEAD4] text-[#0D261F] transition active:scale-95"
+                >
+                  <ArrowRight size={18} strokeWidth={2.2} />
+                </button>
+              </form>
+            </section>
+
+            {/* 5-Across Native App Quick-Action Shortcuts (above the fold!) */}
+            <section aria-label="Quick protection tools">
+              <div className="grid grid-cols-5 gap-2">
+                {GUARDS.map((guard) => (
+                  <button
+                    key={guard.id}
+                    type="button"
+                    onClick={() => openGuard(guard.id)}
+                    className="flex flex-col items-center gap-1.5 active:scale-95"
+                  >
+                    <span className="grid h-[54px] w-[54px] place-items-center rounded-[16px] border border-[#E4E6E1] bg-white text-[#0F766E] shadow-[0_1px_2px_rgba(13,38,31,0.04)]">
+                      <guard.icon size={21} strokeWidth={1.85} />
+                    </span>
+                    <span className="text-[11px] font-medium text-[#0D261F]">{mobileShortNames[guard.id]}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={() => void onInstall()}
+                className="flex w-full items-center gap-3 rounded-[16px] border border-[#CBE3DD] bg-[#E6F4F1] px-4 py-3 text-left active:scale-[0.99]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#0F766E] text-white">
+                  <Smartphone size={17} />
+                </span>
+                <span className="flex-1">
+                  <strong className="block text-[13.5px] font-semibold text-[#0D261F]">Install SabiSafe App</strong>
+                  <small className="block text-[11.5px] text-[#475953]">Add to your home screen for offline checks</small>
+                </span>
+                <ChevronRight size={16} className="text-[#0F766E]" />
+              </button>
+            )}
+
+            {/* 1-Tap Scam Samples */}
+            <section>
+              <span className="mb-2 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#768781]">
+                Try a scam sample
+              </span>
+              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+                {QUICK_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => onQuickCheck(preset.text, preset.mode)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4E6E1] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#0D261F] active:bg-[#E6F4F1]"
+                  >
+                    <Sparkles size={12} className="text-[#0F766E]" />
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Native Inset Grouped Recent Activity List */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#768781]">
+                  Recent Activity
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => changeView('history')}
+                  className="text-[12.5px] font-semibold text-[#0F766E]"
+                >
+                  See all
+                </button>
+              </div>
+
+              {historyEnabled && history.length > 0 ? (
+                <div className="overflow-hidden rounded-[20px] border border-[#E4E6E1] bg-white divide-y divide-[#EFECE4]">
+                  {history.slice(0, 3).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onOpenHistoryItem(item)}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-[#F6F5F1]"
+                    >
+                      <span
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-[12px] font-mono text-[13px] font-semibold ${
+                          item.level === 'High risk'
+                            ? 'bg-[#FDECEC] text-[#B92B2B]'
+                            : item.level === 'Medium risk'
+                              ? 'bg-[#FEF3DC] text-[#9A5B06]'
+                              : 'bg-[#E6F6EE] text-[#146C43]'
+                        }`}
+                      >
+                        {item.score}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate text-[14px] font-semibold text-[#0D261F]">{item.scamType}</strong>
+                        <small className="mt-0.5 block truncate text-[12px] text-[#768781]">
+                          <span className="capitalize">{item.mode}</span> · {item.preview}
+                        </small>
+                      </span>
+                      <ChevronRight size={16} className="shrink-0 text-[#9AA8A2]" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3 rounded-[18px] border border-[#E4E6E1] bg-white p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#F6F5F1] text-[#475953]">
+                      <History size={18} />
+                    </span>
+                    <div>
+                      <strong className="block text-[13.5px] font-semibold text-[#0D261F]">
+                        {historyEnabled ? 'No checks yet' : 'History is paused'}
+                      </strong>
+                      <small className="block text-[12px] text-[#768781]">
+                        {historyEnabled ? 'Completed checks will appear here' : 'Turn on to save checks locally'}
+                      </small>
+                    </div>
+                  </div>
+                  {!historyEnabled && (
+                    <button
+                      type="button"
+                      onClick={onToggleHistory}
+                      className="shrink-0 rounded-[9px] bg-[#E6F4F1] px-3 py-1.5 text-[12px] font-semibold text-[#0F766E]"
+                    >
+                      Enable
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Compact Native Safety Tip Strip */}
+            <button
+              type="button"
+              onClick={() => changeView('learn')}
+              className="flex w-full items-center gap-3 rounded-[18px] border border-[#E4E6E1] bg-white px-4 py-3.5 text-left active:bg-[#FAF9F6]"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#E6F4F1] text-[#0F766E]">
+                <ShieldCheck size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <strong className="block text-[13px] font-semibold text-[#0D261F]">A screenshot is not a credit alert.</strong>
+                <small className="block text-[11.5px] text-[#475953]">Always verify transfers inside your bank app · Read guides</small>
+              </span>
+              <ChevronRight size={15} className="shrink-0 text-[#768781]" />
+            </button>
+          </div>
+        )}
+
+        {view === 'check' && !activeGuard && <GuardList onSelect={openGuard} />}
+
+        {view === 'check' && activeGuard && (
+          <div className="space-y-4">
+            {!presented ? (
+              <GuardWorkspace key={activeGuard} initialMode={activeGuard} mobile onResult={onResult} />
+            ) : (
+              <ResultView
+                key={presented.analysis.analysedAt}
+                presented={presented}
+                defaultLanguage={preferences.language}
+                onReset={() => { onClearResult(); setActiveGuard(null) }}
+              />
+            )}
+          </div>
+        )}
+
+        {view === 'history' && (
+          <HistorySection
+            enabled={historyEnabled}
+            onToggleEnabled={onToggleHistory}
+            history={history}
+            accountBacked={Boolean(account.user)}
+            onOpenItem={onOpenHistoryItem}
+            onDeleteItem={onDeleteHistoryItem}
+            onClear={onClearHistory}
+          />
+        )}
+
+        {view === 'learn' && (
+          <LearnSection
+            compact
+            onOpenTool={(tool) => openGuard(tool as GuardKind)}
+            onCheck={() => openGuard('message')}
+          />
+        )}
+      </main>
+
+      <MobileNavigation
+        view={view}
+        onChange={changeView}
+        onQuickAction={() => openGuard('message')}
+      />
+
+      {accountOpen && (
+        <AccountSheet
+          account={account}
+          syncState={syncState}
+          historyCount={history.length}
+          preferences={preferences}
+          initialView={accountView}
+          onUpdatePreferences={onUpdatePreferences}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
+    </div>
+  )
 }
 
 export default function App() {
@@ -755,27 +927,29 @@ export default function App() {
   const [history, setHistory] = useState<SavedCheck[]>(() => loadHistory())
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences())
   const [onboardingComplete, setOnboardingComplete] = useState(() => window.localStorage.getItem('sabisafe-onboarding-v1') === 'complete')
-  const [onboardingStart, setOnboardingStart] = useState(0)
   const [desktopStarted, setDesktopStarted] = useState(false)
   const [desktopGuard, setDesktopGuard] = useState<GuardKind>('message')
+  const [prefillText, setPrefillText] = useState('')
+  const [mobileView, setMobileView] = useState<MobileView>('home')
+  const [mobileGuard, setMobileGuard] = useState<GuardKind | null>(null)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [accountView, setAccountView] = useState<'account' | 'preferences'>('account')
   const [syncState, setSyncState] = useState<SyncState>('idle')
   const [installPrompt, install] = useInstallPrompt()
   const account = useAccount()
   const previousUser = useRef<string | null>(null)
   const userId = account.user?.id ?? null
 
-  // Article routing state
   const [activeArticleSlug, setActiveArticleSlug] = useState<string | null>(() => {
-    const m = window.location.hash.match(/^#\/learn\/(.+)$/)
-    return m ? m[1] : null
+    const match = window.location.hash.match(/^#\/learn\/(.+)$/)
+    return match ? match[1]! : null
   })
   const landingScrollY = useRef<number>(0)
 
   useEffect(() => {
     const onHashChange = () => {
-      const m = window.location.hash.match(/^#\/learn\/(.+)$/)
-      const nextSlug = m ? m[1] : null
+      const match = window.location.hash.match(/^#\/learn\/(.+)$/)
+      const nextSlug = match ? match[1]! : null
 
       if (nextSlug && !activeArticleSlug) {
         landingScrollY.current = window.scrollY
@@ -785,7 +959,7 @@ export default function App() {
 
       if (nextSlug) {
         window.scrollTo(0, 0)
-      } else if (landingScrollY.current > 0) {
+      } else {
         const savedY = landingScrollY.current
         requestAnimationFrame(() => {
           if (window.location.hash === '#learn') {
@@ -795,7 +969,9 @@ export default function App() {
               return
             }
           }
-          window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior })
+          if (savedY > 0) {
+            window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior })
+          }
         })
       }
     }
@@ -805,11 +981,7 @@ export default function App() {
   }, [activeArticleSlug])
 
   const goBackToLanding = () => {
-    if (window.history.length > 1) {
-      window.location.hash = '/#learn'
-    } else {
-      window.location.hash = ''
-    }
+    window.location.hash = '#learn'
   }
 
   useEffect(() => {
@@ -828,18 +1000,38 @@ export default function App() {
       .catch(() => setSyncState('error'))
   }, [userId])
 
+  const updatePreferences = (next: AppPreferences) => {
+    setPreferences(next)
+    setHistoryEnabled(next.historyEnabled)
+    savePreferences(next)
+  }
+
+  const toggleHistory = () => {
+    updatePreferences({ ...preferences, historyEnabled: !historyEnabled })
+  }
+
   const receiveResult = (next: PresentedResult) => {
     setPresented(next)
     if (historyEnabled) {
       const local = saveCheck(next.mode, next.analysis)
       const saved = local[0]!
-      setHistory((current) => userId ? [saved, ...current.filter((item) => item.id !== saved.id)].slice(0, 50) : local)
+      setHistory((current) => (userId ? [saved, ...current.filter((item) => item.id !== saved.id)].slice(0, 50) : local))
       if (userId) {
         setSyncState('syncing')
         void saveAccountCheck(userId, saved).then(() => setSyncState('synced')).catch(() => setSyncState('error'))
       }
     }
   }
+
+  const deleteHistoryItem = (id: string) => {
+    deleteCheck(id)
+    setHistory((current) => current.filter((item) => item.id !== id))
+    if (userId) {
+      setSyncState('syncing')
+      void deleteAccountCheck(userId, id).then(() => setSyncState('synced')).catch(() => setSyncState('error'))
+    }
+  }
+
   const clearAllHistory = () => {
     clearHistory()
     setHistory([])
@@ -848,33 +1040,125 @@ export default function App() {
       void clearAccountHistory(userId).then(() => setSyncState('synced')).catch(() => setSyncState('error'))
     }
   }
+
   const completeOnboarding = (next: AppPreferences) => {
-    setPreferences(next)
-    setHistoryEnabled(next.historyEnabled)
-    window.localStorage.setItem('sabisafe-preferences-v1', JSON.stringify(next))
-    window.localStorage.setItem('sabisafe-history-enabled', String(next.historyEnabled))
+    updatePreferences(next)
     window.localStorage.setItem('sabisafe-onboarding-v1', 'complete')
     setOnboardingComplete(true)
-    setOnboardingStart(0)
     window.scrollTo({ top: 0 })
   }
-  const enterDesktop = (guard: GuardKind = 'message') => {
-    setDesktopGuard(guard)
-    setDesktopStarted(true)
+
+  const openGuard = (guard: GuardKind = 'message') => {
     setPresented(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setPrefillText('')
+    if (isMobile) {
+      setMobileGuard(guard)
+      setMobileView('check')
+    } else {
+      setDesktopGuard(guard)
+      setDesktopStarted(true)
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
-  if (isMobile && !onboardingComplete) return <MobileOnboarding initialPage={onboardingStart} initialPreferences={preferences} onComplete={completeOnboarding} />
+  const handleQuickCheck = (text: string, forcedMode?: 'message' | 'payment') => {
+    const looksLikeUrl = !forcedMode && /^(?:https?:\/\/|www\.)\S+$|^[\w.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(text)
+    if (looksLikeUrl) {
+      setPrefillText(text)
+      setPresented(null)
+      if (isMobile) {
+        setMobileGuard('link')
+        setMobileView('check')
+      } else {
+        setDesktopGuard('link')
+        setDesktopStarted(true)
+      }
+    } else if (forcedMode === 'payment') {
+      const result: PresentedResult = { analysis: analysePayment(text, 50000), mode: 'payment', sourceName: 'Sample receipt' }
+      receiveResult(result)
+      if (isMobile) {
+        setMobileGuard('payment')
+        setMobileView('check')
+      } else {
+        setDesktopGuard('payment')
+        setDesktopStarted(true)
+      }
+    } else {
+      const result: PresentedResult = { analysis: analyseText(text), mode: 'message' }
+      receiveResult(result)
+      if (isMobile) {
+        setMobileGuard('message')
+        setMobileView('check')
+      } else {
+        setDesktopGuard('message')
+        setDesktopStarted(true)
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
 
-  // Standalone Article Page View (Header + Article + Footer)
+  const openHistoryItem = (item: SavedCheck) => {
+    const restored = savedCheckToResult(item)
+    setPresented(restored)
+    if (isMobile) {
+      setMobileGuard(item.mode)
+      setMobileView('check')
+    } else {
+      setDesktopGuard(item.mode)
+      setDesktopStarted(true)
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
+
+  const openAccountModal = (view: 'account' | 'preferences' = 'account') => {
+    setAccountView(view)
+    setAccountOpen(true)
+  }
+
+  if (isMobile && !onboardingComplete) {
+    return <MobileOnboarding initialPage={0} initialPreferences={preferences} onComplete={completeOnboarding} />
+  }
+
   if (activeArticleSlug) {
+    const leaveArticleForGuard = (guard: GuardKind) => {
+      landingScrollY.current = 0
+      window.location.hash = ''
+      openGuard(guard)
+    }
+
+    if (isMobile) {
+      return (
+        <div id="top" className="min-h-[100dvh] bg-white">
+          <header className="sticky top-0 z-30 border-b border-[#E4E6E1] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+            <div className="mx-auto flex h-[56px] max-w-[560px] items-center justify-between px-4">
+              <button
+                type="button"
+                onClick={goBackToLanding}
+                className="-ml-1.5 inline-flex items-center gap-1 rounded-[10px] px-2 py-1.5 text-[14px] font-medium text-[#0F766E]"
+              >
+                <ArrowLeft size={18} />
+                <span>Guides</span>
+              </button>
+              <strong className="text-[15px] font-semibold text-[#0D261F]">Safety Guide</strong>
+              <span className="w-12" aria-hidden="true" />
+            </div>
+          </header>
+          <ArticleView
+            slug={activeArticleSlug}
+            onBack={goBackToLanding}
+            onOpenTool={(tool) => leaveArticleForGuard(tool as GuardKind)}
+          />
+        </div>
+      )
+    }
+
     return (
-      <div id="top">
+      <div id="top" className="min-h-screen bg-[#F6F5F1]">
         <Header
           inDashboard={desktopStarted}
-          onEnterApp={() => enterDesktop()}
-          onProfile={() => setAccountOpen(true)}
+          onEnterApp={() => leaveArticleForGuard('message')}
+          onSelectGuard={leaveArticleForGuard}
+          onProfile={() => openAccountModal('account')}
           signedIn={Boolean(account.user)}
           installPrompt={installPrompt}
           onInstall={install}
@@ -882,32 +1166,125 @@ export default function App() {
         <ArticleView
           slug={activeArticleSlug}
           onBack={goBackToLanding}
-          onOpenTool={(tool) => {
-            goBackToLanding()
-            if (!isMobile) {
-              enterDesktop(tool as GuardKind)
-            }
-          }}
+          onOpenTool={(tool) => leaveArticleForGuard(tool as GuardKind)}
         />
         {accountOpen && (
           <AccountSheet
             account={account}
             syncState={syncState}
             historyCount={history.length}
+            preferences={preferences}
+            initialView={accountView}
+            onUpdatePreferences={updatePreferences}
             onClose={() => setAccountOpen(false)}
-            onEditPreferences={() => { setOnboardingStart(2); setOnboardingComplete(false) }}
           />
         )}
-        <footer>
-          <div className="brand"><BrandMark /><span>SabiSafe</span></div>
-          <p>Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p>
-          <span>© 2026 SabiSafe</span>
+        <footer className="border-t border-[#E4E6E1] bg-white">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
+            <BrandMark />
+            <p className="m-0 text-[13px] text-[#475953]">Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p>
+            <span className="font-mono text-[12px] text-[#768781]">© 2026 SabiSafe</span>
+          </div>
         </footer>
       </div>
     )
   }
 
-  if (isMobile) return <MobileDashboard account={account} syncState={syncState} preferences={preferences} historyEnabled={historyEnabled} setHistoryEnabled={setHistoryEnabled} history={history} setHistory={setHistory} presented={presented} onResult={receiveResult} onClearResult={() => setPresented(null)} onClearHistory={clearAllHistory} onEditPreferences={() => { setOnboardingStart(2); setOnboardingComplete(false) }} installPrompt={installPrompt} onInstall={install} />
+  if (isMobile) {
+    return (
+      <MobileDashboard
+        account={account}
+        syncState={syncState}
+        preferences={preferences}
+        onUpdatePreferences={updatePreferences}
+        historyEnabled={historyEnabled}
+        onToggleHistory={toggleHistory}
+        history={history}
+        presented={presented}
+        view={mobileView}
+        setView={setMobileView}
+        activeGuard={mobileGuard}
+        setActiveGuard={setMobileGuard}
+        onResult={receiveResult}
+        onClearResult={() => setPresented(null)}
+        onOpenHistoryItem={openHistoryItem}
+        onDeleteHistoryItem={deleteHistoryItem}
+        onClearHistory={clearAllHistory}
+        onQuickCheck={handleQuickCheck}
+        installPrompt={installPrompt}
+        onInstall={install}
+      />
+    )
+  }
 
-  return <div id="top"><Header inDashboard={desktopStarted} onEnterApp={() => enterDesktop()} onProfile={() => setAccountOpen(true)} signedIn={Boolean(account.user)} installPrompt={installPrompt} onInstall={install} />{desktopStarted ? <DesktopDashboard initialGuard={desktopGuard} presented={presented} onResult={receiveResult} onClearResult={() => setPresented(null)} historyEnabled={historyEnabled} setHistoryEnabled={setHistoryEnabled} history={history} setHistory={setHistory} accountBacked={Boolean(account.user)} onClearHistory={clearAllHistory} /> : <DesktopLanding onStart={enterDesktop} />}{accountOpen && <AccountSheet account={account} syncState={syncState} historyCount={history.length} onClose={() => setAccountOpen(false)} onEditPreferences={() => { setOnboardingStart(2); setOnboardingComplete(false) }} />}<footer><div className="brand"><BrandMark /><span>SabiSafe</span></div><p>Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p><span>© 2026 SabiSafe</span></footer></div>
+  if (desktopStarted) {
+    return (
+      <div id="top">
+        <DesktopDashboard
+          account={account}
+          preferences={preferences}
+          onUpdatePreferences={updatePreferences}
+          initialGuard={desktopGuard}
+          initialText={prefillText}
+          presented={presented}
+          onSelectGuard={openGuard}
+          onResult={receiveResult}
+          onClearResult={() => setPresented(null)}
+          historyEnabled={historyEnabled}
+          onToggleHistory={toggleHistory}
+          history={history}
+          accountBacked={Boolean(account.user)}
+          onOpenHistoryItem={openHistoryItem}
+          onDeleteHistoryItem={deleteHistoryItem}
+          onClearHistory={clearAllHistory}
+          onOpenAccount={openAccountModal}
+          onGoHome={() => { setDesktopStarted(false); setPresented(null) }}
+        />
+        {accountOpen && (
+          <AccountSheet
+            account={account}
+            syncState={syncState}
+            historyCount={history.length}
+            preferences={preferences}
+            initialView={accountView}
+            onUpdatePreferences={updatePreferences}
+            onClose={() => setAccountOpen(false)}
+          />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div id="top" className="min-h-screen bg-[#F6F5F1]">
+      <Header
+        inDashboard={false}
+        onEnterApp={() => openGuard('message')}
+        onSelectGuard={openGuard}
+        onProfile={() => openAccountModal('account')}
+        signedIn={Boolean(account.user)}
+        installPrompt={installPrompt}
+        onInstall={install}
+      />
+      <DesktopLanding onStart={openGuard} onQuickCheck={handleQuickCheck} />
+      {accountOpen && (
+        <AccountSheet
+          account={account}
+          syncState={syncState}
+          historyCount={history.length}
+          preferences={preferences}
+          initialView={accountView}
+          onUpdatePreferences={updatePreferences}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
+      <footer className="border-t border-[#E4E6E1] bg-white">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
+          <BrandMark />
+          <p className="m-0 text-[13px] text-[#475953]">Safety guidance, not a guarantee. Verify unexpected requests through official channels.</p>
+          <span className="font-mono text-[12px] text-[#768781]">© 2026 SabiSafe</span>
+        </div>
+      </footer>
+    </div>
+  )
 }
