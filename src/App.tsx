@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, BookOpen, ChevronRight,
   History, Home, Languages, LockKeyhole, Plus,
-  Settings2, ShieldCheck, Smartphone, Sparkles, UserRound,
+  Settings2, ShieldCheck, Smartphone, UserRound,
 } from 'lucide-react'
-import { analysePayment, analyseText } from './engine'
+import { analyseText } from './engine'
 import { ArticleView, LearnSection } from './LearnSection'
 import { clearHistory, deleteCheck, loadHistory, saveCheck } from './features/history'
 import type { GuardKind, SavedCheck } from './features/history'
@@ -16,7 +16,7 @@ import type { AppPreferences } from './features/preferences'
 import { AccountSheet } from './components/AccountSheet'
 import { BrandMark } from './components/BrandMark'
 import { GuardList, GuardWorkspace } from './components/GuardWorkspace'
-import { GUARDS, QUICK_PRESETS } from './components/guards'
+import { GUARDS } from './components/guards'
 import type { BeforeInstallPromptEvent, PresentedResult, SyncState } from './components/guards'
 import { HistorySection } from './components/HistorySection'
 import { DesktopLanding } from './components/LandingShowcase'
@@ -62,12 +62,8 @@ function useMobileLayout(): boolean {
   return mobile
 }
 
-function savedCheckToResult(item: SavedCheck): PresentedResult {
-  if (item.analysis) {
-    return { analysis: item.analysis, mode: item.mode, sourceName: 'Saved check' }
-  }
-  const analysis = item.mode === 'payment' ? analysePayment(item.preview) : analyseText(item.preview)
-  return { analysis, mode: item.mode, sourceName: 'Re-analysed from history' }
+function savedCheckToResult(item: SavedCheck): PresentedResult | null {
+  return item.analysis ? { analysis: item.analysis, mode: item.mode, sourceName: 'Saved check' } : null
 }
 
 type DesktopSection = 'guard' | 'history' | 'learn'
@@ -407,7 +403,7 @@ function MobileDashboard({
   onOpenHistoryItem: (item: SavedCheck) => void
   onDeleteHistoryItem: (id: string) => void
   onClearHistory: () => void
-  onQuickCheck: (text: string, mode?: 'message' | 'payment') => void
+  onQuickCheck: (text: string) => void
   installPrompt: BeforeInstallPromptEvent | null
   onInstall: () => Promise<void>
 }) {
@@ -585,26 +581,6 @@ function MobileDashboard({
               </button>
             )}
 
-            {/* 1-Tap Scam Samples */}
-            <section>
-              <span className="mb-2 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#768781]">
-                Try a scam sample
-              </span>
-              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-                {QUICK_PRESETS.map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => onQuickCheck(preset.text, preset.mode)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4E6E1] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#0D261F] active:bg-[#E6F4F1]"
-                  >
-                    <Sparkles size={12} className="text-[#0F766E]" />
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
             {/* Native Inset Grouped Recent Activity List */}
             <section className="space-y-2">
               <div className="flex items-center justify-between px-0.5">
@@ -627,6 +603,7 @@ function MobileDashboard({
                       key={item.id}
                       type="button"
                       onClick={() => onOpenHistoryItem(item)}
+                      disabled={!item.analysis}
                       className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-[#F6F5F1]"
                     >
                       <span
@@ -644,6 +621,7 @@ function MobileDashboard({
                         <strong className="block truncate text-[14px] font-semibold text-[#0D261F]">{item.scamType}</strong>
                         <small className="mt-0.5 block truncate text-[12px] text-[#768781]">
                           <span className="capitalize">{item.mode}</span> · {item.preview}
+                          {!item.analysis && <span> · Full report unavailable</span>}
                         </small>
                       </span>
                       <ChevronRight size={16} className="shrink-0 text-[#9AA8A2]" />
@@ -756,6 +734,12 @@ function MobileDashboard({
 }
 
 export default function App() {
+  // The static startup splash is visible before the browser downloads React.
+  // Remove it once the application has mounted; standalone uses native splash.
+  useEffect(() => {
+    const timeout = window.setTimeout(() => document.getElementById('browser-splash')?.remove(), 850)
+    return () => window.clearTimeout(timeout)
+  }, [])
   const isMobile = useMobileLayout()
   const [presented, setPresented] = useState<PresentedResult | null>(null)
   const [historyEnabled, setHistoryEnabled] = useState(() => window.localStorage.getItem('sabisafe-history-enabled') === 'true')
@@ -896,8 +880,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
-  const handleQuickCheck = (text: string, forcedMode?: 'message' | 'payment') => {
-    const looksLikeUrl = !forcedMode && /^(?:https?:\/\/|www\.)\S+$|^[\w.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(text)
+  const handleQuickCheck = (text: string) => {
+    const looksLikeUrl = /^(?:https?:\/\/|www\.)\S+$|^[\w.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(text)
     if (looksLikeUrl) {
       setPrefillText(text)
       setPresented(null)
@@ -906,16 +890,6 @@ export default function App() {
         setMobileView('check')
       } else {
         setDesktopGuard('link')
-        setDesktopStarted(true)
-      }
-    } else if (forcedMode === 'payment') {
-      const result: PresentedResult = { analysis: analysePayment(text, 50000), mode: 'payment', sourceName: 'Sample receipt' }
-      receiveResult(result)
-      if (isMobile) {
-        setMobileGuard('payment')
-        setMobileView('check')
-      } else {
-        setDesktopGuard('payment')
         setDesktopStarted(true)
       }
     } else {
@@ -934,6 +908,7 @@ export default function App() {
 
   const openHistoryItem = (item: SavedCheck) => {
     const restored = savedCheckToResult(item)
+    if (!restored) return
     setPresented(restored)
     if (isMobile) {
       setMobileGuard(item.mode)

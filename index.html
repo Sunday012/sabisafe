@@ -9,15 +9,26 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SabiSafe" />
+    <style>
+      #browser-splash { position: fixed; inset: 0; z-index: 9999; background: #F6F5F1; display: grid; place-items: center; }
+      #browser-splash img { width: 112px; height: 112px; }
+      @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: window-controls-overlay) {
+        #browser-splash { display: none; }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icons/sabisafe.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icons/sabisafe-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest?v=shield-16" />
+    <link rel="icon" href="/icons/sabisafe.svg?v=shield-16" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/sabisafe-180.png?v=shield-16" />
     <title>SabiSafe — Check am before you click</title>
   </head>
   <body class="bg-[#F7F8F4] text-[#102A21] antialiased selection:bg-[#E6F4F1] selection:text-[#102A21]">
+    <div id="browser-splash" aria-hidden="true">
+      <img src="/icons/sabisafe.svg?v=shield-16" width="112" height="112" alt="" />
+    </div>
+    <noscript><style>#browser-splash { display: none; }</style>SabiSafe needs JavaScript to run safety checks.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

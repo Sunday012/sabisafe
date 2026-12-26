@@ -3,7 +3,7 @@ import type { ClipboardEvent as ReactClipboardEvent, Dispatch, DragEvent as Reac
 import {
   ArrowRight, BadgeCheck, Banknote, Check, ChevronRight, CircleAlert,
   FileAudio, FileText, Image as ImageIcon, Link2, LoaderCircle, LockKeyhole,
-  Mic2, ReceiptText, Search, ShieldCheck, Sparkles, Upload, WalletCards, X,
+  Mic2, ReceiptText, Search, ShieldCheck, Upload, WalletCards, X,
 } from 'lucide-react'
 import { analyseLink, analysePayment, analyseText } from '../engine'
 import type { GuardKind } from '../features/history'
@@ -13,10 +13,6 @@ import type { TranscriptionProgress } from '../features/transcription'
 import { GUARDS } from './guards'
 import type { PresentedResult } from './guards'
 
-const MESSAGE_EXAMPLE = 'Dear customer, your bank account will be suspended today. Click this link immediately to update your BVN: https://gtbank-secure-update.xyz'
-const LINK_EXAMPLE = 'https://gtbank-secure-update.xyz/bvn-verify'
-const CALL_EXAMPLE = "Hello, this is your bank's customer care. Your account will be blocked today. Tell me the OTP we just sent you immediately so I can stop it. Do not contact the branch."
-const PAYMENT_EXAMPLE = 'Proof of payment: NGN 45,000. Status: processing. Please release the goods immediately before the credit alert reflects. Screenshot attached.'
 
 function PrimaryActionButton({
   children,
@@ -104,13 +100,6 @@ function MessagePanel({ loading, initialText = '', onResult }: PanelProps) {
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setValue(MESSAGE_EXAMPLE)}
-            className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1.5 text-[12.5px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
-          >
-            <Sparkles size={13} /> Load phishing example
-          </button>
           {value && (
             <button
               type="button"
@@ -334,13 +323,6 @@ function LinkPanel({ loading, initialText = '', onResult }: PanelProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => { setValue(LINK_EXAMPLE); setBrand('GTBank') }}
-          className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1.5 text-[12.5px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
-        >
-          <Sparkles size={13} /> Load phishing link example
-        </button>
         <span className="font-mono text-[11px] text-[#768781]">Domain, redirects &amp; Web Risk</span>
       </div>
 
@@ -482,14 +464,6 @@ function CallPanel({ loading, onResult }: PanelProps) {
             <PrimaryActionButton disabled={!file || loading || transcribing} onClick={() => void runTranscription()}>
               {transcribing ? <><LoaderCircle className="spin" size={16} /> Transcribing…</> : <><Mic2 size={16} /> Transcribe and analyse</>}
             </PrimaryActionButton>
-            <button
-              type="button"
-              disabled={loading || transcribing}
-              onClick={() => onResult({ analysis: analyseText(CALL_EXAMPLE), mode: 'call', sourceName: 'Example transcript' })}
-              className="inline-flex h-[48px] items-center justify-center rounded-[12px] border border-[#E4E6E1] bg-white px-5 text-[14px] font-medium text-[#0D261F] transition hover:border-[#0F766E] hover:bg-[#F6F5F1] disabled:opacity-45"
-            >
-              Use transcript demo
-            </button>
           </div>
         </>
       ) : (
@@ -506,13 +480,6 @@ function CallPanel({ loading, onResult }: PanelProps) {
             }}
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setManualTranscript(CALL_EXAMPLE)}
-              className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1.5 text-[12.5px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
-            >
-              <Sparkles size={13} /> Load scam call example
-            </button>
             <span className="font-mono text-[11px] text-[#768781]">Works offline</span>
           </div>
           <div className="pt-1">
@@ -654,13 +621,6 @@ function PaymentPanel({ loading, onResult }: PanelProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => { setValue(PAYMENT_EXAMPLE); setAmount('50000') }}
-          className="inline-flex items-center gap-1.5 rounded-[9px] border border-[#CBE3DD] bg-[#E6F4F1] px-3 py-1.5 text-[12.5px] font-medium text-[#0F766E] transition hover:bg-[#D5ECE6]"
-        >
-          <Sparkles size={13} /> Load fake payment example
-        </button>
         <span className="inline-flex items-center gap-1.5 text-[12px] text-[#475953]">
           <ShieldCheck size={13} className="text-[#0F766E]" /> Always confirm inside your own bank app
         </span>

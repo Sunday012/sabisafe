@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Banknote, PhoneCall, ReceiptText, ShieldCheck, Sparkles } from 'lucide-react'
+import { Banknote, PhoneCall, ReceiptText, ShieldCheck, BriefcaseBusiness } from 'lucide-react'
 import type { ExplanationLanguage } from '../engine'
 
 export type SafetyConcern = 'general' | 'banking' | 'shopping' | 'calls' | 'jobs'
@@ -21,7 +21,7 @@ export const CONCERNS: Array<{ id: SafetyConcern; label: string; icon: LucideIco
   { id: 'banking', label: 'Banking', icon: Banknote },
   { id: 'shopping', label: 'Online shopping', icon: ReceiptText },
   { id: 'calls', label: 'Suspicious calls', icon: PhoneCall },
-  { id: 'jobs', label: 'Jobs & investment', icon: Sparkles },
+  { id: 'jobs', label: 'Jobs & investment', icon: BriefcaseBusiness },
 ]
 
 const PREFS_KEY = 'sabisafe-preferences-v1'

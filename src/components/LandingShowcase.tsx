@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import {
   ArrowRight, ArrowUpRight, Check, CheckCircle2, Globe, Languages,
-  LockKeyhole, ShieldCheck, Sparkles, Terminal, Zap,
+  LockKeyhole, ShieldCheck, Terminal, Zap,
 } from 'lucide-react'
 import { LearnSection } from '../LearnSection'
 import type { GuardKind } from '../features/history'
 import { BrandMark } from './BrandMark'
-import { GUARDS, QUICK_PRESETS } from './guards'
+import { GUARDS } from './guards'
 
 const EVIDENCE_PILLARS = [
   {
@@ -58,10 +58,9 @@ export function DesktopLanding({
   onQuickCheck,
 }: {
   onStart: (guard?: GuardKind) => void
-  onQuickCheck: (text: string, mode?: 'message' | 'payment') => void
+  onQuickCheck: (text: string) => void
 }) {
   const [quickInput, setQuickInput] = useState('')
-  const [previewLang, setPreviewLang] = useState<'english' | 'pidgin'>('english')
 
   const handleQuickSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -235,20 +234,7 @@ export function DesktopLanding({
                         />
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="mr-1 text-[11.5px] font-medium text-[#7C8F84]">Try sample:</span>
-                            {QUICK_PRESETS.map((preset) => (
-                              <button
-                                key={preset.label}
-                                type="button"
-                                onClick={() => onQuickCheck(preset.text, preset.mode)}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#DCE4DC] bg-[#F7F8F4] px-3 py-1 text-[12px] font-medium text-[#102A21] transition hover:border-[#0F766E] hover:bg-[#E7F1ED] hover:text-[#0F766E]"
-                              >
-                                <Sparkles size={11} className="text-[#D6AD58]" />
-                                {preset.label}
-                              </button>
-                            ))}
-                          </div>
+                          <span className="text-[12px] text-[#52685D]">Paste your own evidence to get a report.</span>
 
                           <button
                             type="submit"
@@ -277,9 +263,9 @@ export function DesktopLanding({
                             <Zap size={16} />
                           </span>
                           <div className="mt-2.5 font-semibold tabular-nums text-[22px] leading-none tracking-[-0.03em] text-[#102A21]">
-                            &lt;1s
+                            Local
                           </div>
-                          <span className="mt-1 block text-[12px] text-[#52685D]">Instant local verdict</span>
+                          <span className="mt-1 block text-[12px] text-[#52685D]">On-device analysis</span>
                         </div>
 
                         <div className="rounded-2xl border border-[#E3E7E3] bg-white p-3.5">
@@ -297,9 +283,9 @@ export function DesktopLanding({
                             <Globe size={16} />
                           </span>
                           <div className="mt-2.5 font-semibold tabular-nums text-[22px] leading-none tracking-[-0.03em] text-[#102A21]">
-                            Live
+                            Online
                           </div>
-                          <span className="mt-1 block text-[12px] text-[#52685D]">URL redirect check</span>
+                          <span className="mt-1 block text-[12px] text-[#52685D]">URL redirect check where available</span>
                         </div>
                       </div>
                     </div>
@@ -336,7 +322,7 @@ export function DesktopLanding({
             <h2 className="mt-5 text-[34px] font-semibold leading-[1.03] tracking-[-0.045em] text-[#102A21] sm:text-[46px]">
               Less guessing.
               <br />
-              <span className="text-[#59776A]">More certainty.</span>
+              <span className="text-[#59776A]">More evidence.</span>
             </h2>
             <p className="mt-5 max-w-sm text-[16px] leading-[1.65] text-[#52685D]">
               Whether a scam arrives as a panicked bank SMS, a doctored OPay screenshot, a shady BVN link, or a voice note — pick the exact guard built for it.
@@ -428,65 +414,23 @@ export function DesktopLanding({
                       <span className="h-2.5 w-2.5 rounded-full bg-[#0F766E]/60" />
                     </div>
                     <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#59776A]">
-                      Evidence report · live
+                      Evidence report
                     </span>
-                    <div className="inline-flex rounded-full border border-[#DCE4DC] bg-white p-0.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewLang('english')}
-                        className={`rounded-full px-2.5 py-0.5 font-medium transition ${
-                          previewLang === 'english' ? 'bg-[#102A21] text-white' : 'text-[#52685D]'
-                        }`}
-                      >
-                        ENG
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewLang('pidgin')}
-                        className={`rounded-full px-2.5 py-0.5 font-medium transition ${
-                          previewLang === 'pidgin' ? 'bg-[#102A21] text-white' : 'text-[#52685D]'
-                        }`}
-                      >
-                        PIDGIN
-                      </button>
-                    </div>
+                    <span className="font-mono text-[10px] text-[#768781]">Awaiting input</span>
                   </div>
 
                   <div className="space-y-4 p-5">
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#F5C7C7] bg-[#FFF8F8] px-4 py-3">
-                      <div>
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#B92B2B]">
-                          High risk · Bank impersonation
-                        </span>
-                        <strong className="mt-0.5 block text-[15px] font-semibold text-[#102A21]">
-                          Urgency + BVN link mismatch
-                        </strong>
-                      </div>
-                      <span className="rounded-xl bg-[#B92B2B] px-3 py-1.5 font-mono text-[16px] font-bold tabular-nums text-white">
-                        92
-                      </span>
+                    <div className="rounded-xl border border-[#E3E6DC] bg-white p-5 text-[#3D5649]">
+                      <ShieldCheck size={25} className="mb-3 text-[#0F766E]" />
+                      <strong className="block text-[15px] font-semibold text-[#102A21]">No evidence checked yet</strong>
+                      <p className="mt-2 text-[13.5px] leading-6">Run a guard using your own message, link, screenshot, transcript or payment alert. The report will show the signals actually found, not a preset verdict.</p>
                     </div>
-
-                    <div className="rounded-xl border border-[#E3E6DC] bg-white p-4 text-[13.5px] leading-6 text-[#3D5649]">
-                      &ldquo;Dear customer, your bank account will be{' '}
-                      <mark className="rounded bg-[#FDECEC] px-1 text-[#991B1B]">suspended today</mark>. Click this link
-                      immediately to{' '}
-                      <mark className="rounded bg-[#FDECEC] px-1 text-[#991B1B]">update your BVN</mark>:{' '}
-                      <mark className="rounded bg-[#FEF3DC] px-1 font-mono text-[12px] text-[#9A5B06]">
-                        gtbank-secure-update.xyz
-                      </mark>
-                      &rdquo;
-                    </div>
-
                     <div className="rounded-xl bg-[#102A21] p-4 text-white">
                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D6AD58]">
-                        <Terminal size={11} /> Safest next step
+                        <Terminal size={11} /> Evidence and next steps
                       </span>
-                      <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/90">
-                        {previewLang === 'english'
-                          ? 'Do not tap the link or enter your BVN. GTBank never asks for BVN updates via an .xyz domain. Open your official bank app directly to verify.'
-                          : 'No click dat link at all, and no drop your BVN. Real bank no dey use .xyz website collect BVN. Open your normal bank app check your account.'}
-                      </p>
+                      <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/90">Your risk score and guidance will be generated from the evidence you submit.</p>
+                      <button type="button" onClick={() => onStart('message')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-medium text-[#102A21]">Check your evidence <ArrowRight size={14} /></button>
                     </div>
                   </div>
                 </div>

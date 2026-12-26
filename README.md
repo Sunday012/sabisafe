@@ -18,9 +18,9 @@ npm run preview
 
 Open the HTTPS deployment or local preview in a supporting browser and choose **Install app** when offered. On iPhone and iPad, use the browser Share menu and **Add to Home Screen**. The service worker caches the application shell, so previously loaded core checks remain available without a connection.
 
-## Demo
+## Use the guards
 
-Choose **Message Guard** and click **Load phishing example**, then analyse it. Switch the explanation between English and Pidgin, or try Screenshot, Link, Call, and Payment Guards.
+Choose **Message Guard**, paste your own suspicious message and analyse it. Switch the explanation between English and Pidgin, or try Screenshot, Link, Call, and Payment Guards. New history entries come from completed checks saved after a user opts in. Previously saved items are not deleted automatically.
 
 The MVP uses a transparent rule-based detection engine, Tesseract.js for in-browser OCR, and Transformers.js with Whisper for local call transcription. No API key is required. OCR and transcription resources must be downloaded before those tools can work offline for the first time.
 
@@ -85,7 +85,7 @@ SabiSafe deliberately uses two entry experiences instead of shrinking the deskto
 - **Desktop:** a full marketing landing page explains the value proposition first. Its primary action opens the wider safety dashboard and analysis workspace.
 - **Shared engine:** both experiences use the same TypeScript risk pipeline, reports, history, and English/Pidgin explanations. Preferences are stored only in the browser.
 
-The interface uses one indigo/blue-violet product identity with translucent glass highlights. Green is reserved for genuinely safe or successful states. Styling is built with Tailwind CSS, with a small component stylesheet retained for complex illustrations, pseudo-elements, and print behaviour.
+The interface uses a deep-forest and teal product identity, with distinct risk colours for warning and safety states. Styling is built with Tailwind CSS, with a small component stylesheet retained for complex illustrations, pseudo-elements, and print behaviour.
 
 ## Core concept: evidence-first risk analysis
 

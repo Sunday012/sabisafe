@@ -117,7 +117,7 @@ export function HistorySection({
                     <div className="min-w-0">
                       <strong className="block truncate text-[14.5px] font-semibold text-[#0D261F]">{item.scamType}</strong>
                       <p className="mt-0.5 truncate text-[12px] text-[#475953]">
-                        <span className="capitalize">{item.mode}</span> · {item.preview}
+                        <span className="capitalize">{item.mode}</span> · {item.preview}{!item.analysis && " · Full report unavailable"}
                       </p>
                     </div>
 
@@ -136,7 +136,7 @@ export function HistorySection({
                     </div>
 
                     <div className="flex items-center justify-end gap-2">
-                      {onOpenItem && (
+                      {onOpenItem && item.analysis && (
                         <button
                           type="button"
                           onClick={() => onOpenItem(item)}
