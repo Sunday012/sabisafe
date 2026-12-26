@@ -44,20 +44,22 @@ function parseCookies(header: string | undefined): Record<string, string> {
   )
 }
 
-export function setSessionCookie(res: ServerResponse, token: string, secure: boolean): void {
+export function setSessionCookie(res: ServerResponse, token: string, secure: boolean, crossSite = false): void {
+  const sameSite = crossSite && secure ? 'SameSite=None' : 'SameSite=Lax'
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Lax',
+    sameSite,
     `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
   ]
   if (secure) parts.push('Secure')
   res.setHeader('Set-Cookie', parts.join('; '))
 }
 
-export function clearSessionCookie(res: ServerResponse, secure: boolean): void {
-  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0']
+export function clearSessionCookie(res: ServerResponse, secure: boolean, crossSite = false): void {
+  const sameSite = crossSite && secure ? 'SameSite=None' : 'SameSite=Lax'
+  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', sameSite, 'Max-Age=0']
   if (secure) parts.push('Secure')
   res.setHeader('Set-Cookie', parts.join('; '))
 }

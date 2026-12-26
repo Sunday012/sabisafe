@@ -70,10 +70,42 @@ function formatDbCheck(row: {
   }
 }
 
+function isAllowedOrigin(origin: string): boolean {
+  const extra = (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean)
+  if (extra.includes(origin)) return true
+  return origin === 'https://sabisafe.vercel.app' ||
+    /^https:\/\/sabisafe-[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+    /^https:\/\/[a-z0-9-]+\.fra\.prisma\.build$/i.test(origin) ||
+    /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)
+}
+
+function applyCors(req: IncomingMessage, res: ServerResponse): boolean {
+  const origin = req.headers.origin
+  if (!origin || !isAllowedOrigin(origin)) return false
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Access-Control-Allow-Credentials', 'true')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Vary', 'Origin')
+  const host = req.headers['x-forwarded-host'] || req.headers.host || ''
+  try {
+    return new URL(origin).host !== String(host)
+  } catch {
+    return false
+  }
+}
+
 export async function handleApiRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const method = (req.method || 'GET').toUpperCase()
   const url = new URL(req.url || '/', 'http://localhost')
   const pathname = url.pathname.replace(/\/+$/, '')
+  const crossSite = applyCors(req, res)
+
+  if (method === 'OPTIONS') {
+    res.statusCode = 204
+    res.end()
+    return
+  }
 
   try {
     // 0. Health check for Prisma Console / container probes
@@ -125,7 +157,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         select: { id: true, name: true, email: true },
       })
       const token = await createSession(user.id)
-      setSessionCookie(res, token, isSecureRequest(req))
+      setSessionCookie(res, token, isSecureRequest(req), crossSite)
       return sendJson(res, 201, { user })
     }
 
@@ -145,7 +177,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       const token = await createSession(user.id)
-      setSessionCookie(res, token, isSecureRequest(req))
+      setSessionCookie(res, token, isSecureRequest(req), crossSite)
       return sendJson(res, 200, { user: { id: user.id, name: user.name, email: user.email } })
     }
 
@@ -153,7 +185,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     if (pathname === '/api/auth/logout') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' })
       await deleteSessionFromRequest(req)
-      clearSessionCookie(res, isSecureRequest(req))
+      clearSessionCookie(res, isSecureRequest(req), crossSite)
       return sendJson(res, 200, { ok: true })
     }
 
