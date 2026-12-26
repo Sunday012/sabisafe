@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isDatabaseConfigured } from './db'
+import { getPrisma } from './db'
 import { handleApiRequest } from './router'
 
 // Load local .env files when running outside a managed host (Node 22+)
@@ -34,6 +33,52 @@ const MIME_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
+}
+
+const BOOTSTRAP_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS "User" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL UNIQUE,
+    "passwordHash" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "Session" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "tokenHash" TEXT NOT NULL UNIQUE,
+    "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS "Session_userId_idx" ON "Session"("userId")`,
+  `CREATE TABLE IF NOT EXISTS "SafetyCheck" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "mode" TEXT NOT NULL,
+    "score" INTEGER NOT NULL,
+    "level" TEXT NOT NULL,
+    "scamType" TEXT NOT NULL,
+    "preview" TEXT NOT NULL,
+    "analysisJson" TEXT,
+    "analysedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS "SafetyCheck_userId_analysedAt_idx" ON "SafetyCheck"("userId", "analysedAt" DESC)`,
+]
+
+async function ensureDatabaseSchema(): Promise<void> {
+  if (process.env.SKIP_DB_PUSH === 'true') return
+  const prisma = getPrisma()
+  if (!prisma) return
+  try {
+    for (const statement of BOOTSTRAP_STATEMENTS) {
+      await prisma.$executeRawUnsafe(statement)
+    }
+    console.log('Database schema verified.')
+  } catch (cause) {
+    console.error('Database schema bootstrap failed:', cause instanceof Error ? cause.message : cause)
+  }
 }
 
 function serveStaticFile(res: http.ServerResponse, filePath: string, immutable: boolean): void {
@@ -72,7 +117,6 @@ const server = http.createServer((req, res) => {
     return
   }
 
-  // SPA fallback
   const fallback = path.join(DIST_DIR, 'index.html')
   if (fs.existsSync(fallback)) {
     serveStaticFile(res, fallback, false)
@@ -83,22 +127,8 @@ const server = http.createServer((req, res) => {
   res.end('Not found. Run "npm run build" first.')
 })
 
-function ensureDatabaseSchema(): void {
-  if (!isDatabaseConfigured() || process.env.SKIP_DB_PUSH === 'true') return
-  const prismaBin = path.resolve(process.cwd(), 'node_modules/.bin/prisma')
-  if (!fs.existsSync(prismaBin)) return
-  console.log('Syncing Prisma schema to DATABASE_URL...')
-  const result = spawnSync(prismaBin, ['db', 'push', '--skip-generate'], {
-    stdio: 'inherit',
-    env: process.env,
+void ensureDatabaseSchema().finally(() => {
+  server.listen(PORT, HOST, () => {
+    console.log(`SabiSafe server running on http://${HOST}:${PORT}`)
   })
-  if (result.status !== 0) {
-    console.warn('Prisma db push did not succeed on startup; check DATABASE_URL permissions.')
-  }
-}
-
-ensureDatabaseSchema()
-
-server.listen(PORT, HOST, () => {
-  console.log(`SabiSafe server running on http://${HOST}:${PORT}`)
 })
