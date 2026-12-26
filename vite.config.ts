@@ -1,7 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { handleApiRequest } from './server/router'
 
 function sabisafeApiPlugin(): Plugin {
   const applyEnv = (mode: string) => {
@@ -15,8 +14,9 @@ function sabisafeApiPlugin(): Plugin {
 
   return {
     name: 'sabisafe-api',
-    configureServer(server) {
+    async configureServer(server) {
       applyEnv(server.config.mode)
+      const { handleApiRequest } = await import('./server/router')
       server.middlewares.use((req, res, next) => {
         if (req.url?.startsWith('/api/')) {
           void handleApiRequest(req, res)
@@ -25,8 +25,9 @@ function sabisafeApiPlugin(): Plugin {
         next()
       })
     },
-    configurePreviewServer(server) {
+    async configurePreviewServer(server) {
       applyEnv('production')
+      const { handleApiRequest } = await import('./server/router')
       server.middlewares.use((req, res, next) => {
         if (req.url?.startsWith('/api/')) {
           void handleApiRequest(req, res)
